@@ -59,7 +59,7 @@ public:
 
     /* the patch: cables between nodes (jacks, splitters' jacks) and the splitters' places on the panel */
     struct Cable { int a, b, colour; };
-    struct Hub { int id; float x, y; };
+    struct Hub { int id; float x, y; bool on = true; };   /* on: its button (Tom, 7.12.) - off, nothing passes */
     std::vector<Cable> cables;          /* (message thread) */
     std::vector<Hub> hubs;
     std::atomic<int> patchVersion{ 0 }; /* (changes: the panel repaints) */
@@ -68,6 +68,7 @@ public:
     void removeCablesAt(int node);
     int addHub(float x, float y);       /* -1: no room */
     void removeHub(int id);
+    void toggleHub(int id);             /* a splitter's on/off button */
 
     /* the panel's view (saved with the project) */
     std::atomic<float> uiScale{ -1.0f };

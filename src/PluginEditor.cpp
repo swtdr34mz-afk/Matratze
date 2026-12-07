@@ -32,6 +32,8 @@ float useOf(const char *id)
     return 0.35f;
 }
 juce::StringArray options(const Element &e) { return juce::StringArray::fromTokens(e.options, "|", ""); }
+/* the splitter's on/off button: a small lit cap between the middle jack and the ring, up and to the right */
+juce::Point<float> hubButtonOffset() { return { HUB_R * 0.48f * 0.5f, -HUB_R * 0.48f * 0.866f }; }
 juce::Point<float> hubJackOffset(int k)
 {
     if (k == 0) return {};
@@ -742,11 +744,17 @@ public:
         auto &cache = panel.res.cache;
         g.setColour(Colour(0x50000000));
         g.fillEllipse(juce::Rectangle<float>(HUB_R * 2.0f, HUB_R * 2.0f).withCentre(c + juce::Point<float>(5.0f, 8.0f)));
-        art::drawCentred(g, cache.get("hub" + juce::String(std::lround(HUB_R * d)), [&] { return art::hub(HUB_R * d, d); }), c.x, c.y, d);
+        const float dim = (hub() == nullptr || hub()->on) ? 1.0f : 0.5f;   /* switched off, the rosette goes dim */
+        art::drawCentred(g, cache.get("hub" + juce::String(std::lround(HUB_R * d)), [&] { return art::hub(HUB_R * d, d); }), c.x, c.y, d, dim);
         for (int k = 0; k < MZ_HUBJACKS; k++) {
             auto p = c + hubJackOffset(k);
-            art::drawCentred(g, cache.get("hjack" + juce::String(std::lround(8.5f * d)) + "_" + juce::String(k), [&] { return art::jack(8.5f * d, 700u + (juce::uint32)k); }), p.x, p.y, d);
+            art::drawCentred(g, cache.get("hjack" + juce::String(std::lround(8.5f * d)) + "_" + juce::String(k), [&] { return art::jack(8.5f * d, 700u + (juce::uint32)k); }), p.x, p.y, d, dim);
         }
+        /* its on/off button */
+        bool on = hub() == nullptr || hub()->on;
+        auto bp = c + hubButtonOffset();
+        if (on) art::drawCentred(g, cache.get("glow" + juce::String(std::lround(5.0f * d)), [&] { return art::glow(5.0f * d, 0.45f); }), bp.x, bp.y, d);
+        art::drawCentred(g, cache.get(juce::String(on ? "hbon" : "hboff") + juce::String(std::lround(4.2f * d)), [&] { return art::led(4.2f * d, on); }), bp.x, bp.y, d);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -762,6 +770,12 @@ public:
                     juce::MessageManager::callAsync([sp] { if (sp) sp->panel.syncHubs(); });
                 }
             });
+            return;
+        }
+        if (e.position.getDistanceFrom(centre() + hubButtonOffset()) < 7.0f) {   /* the on/off button */
+            panel.proc.toggleHub(id);
+            ++panel.proc.patchVersion;
+            repaint();
             return;
         }
         int k = jackAt(e.position);

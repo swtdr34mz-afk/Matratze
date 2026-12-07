@@ -34,6 +34,7 @@ int main()
         int h = proc.addHub(600.0f, 1000.0f);
         proc.addCable(J_LFO_WAVE_OUT, mz_hub_node(h, 0), 1);
         proc.addCable(mz_hub_node(h, 1), J_CUTOFF1_IN, 1);
+        proc.toggleHub(h);   /* switched off: kept so in the project */
         proc.getStateInformation(state);
     }
     {
@@ -42,6 +43,7 @@ int main()
         MzEditor ed(proc);
         check(std::abs(ed.getWidth() - W * 6 / 10) <= 2, "a project loaded: its size (60 %)");
         check(proc.hubs.size() == 1 && proc.cables.size() == 2, "a project loaded: its splitter and cables");
+        check(proc.hubs.size() == 1 && !proc.hubs[0].on, "a project loaded: its splitter still switched off");
         ed.setSize(W * 9 / 10, H * 9 / 10);
     }
     {

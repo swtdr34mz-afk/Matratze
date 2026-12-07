@@ -25,6 +25,8 @@ Neuer Chat: zuerst diese Datei lesen, dann `CLAUDE.md`. Tom sagt nur „Weiter m
 - Presets (2. Runde 7.12.): mit `tests/render_preset.c` (spielt wie die Referenzaufnahmen) gegen MATR_1/2 abgestimmt –
   Referenz: Schwerpunkt 246–315 Hz, 90–95 % unter 550 Hz, >2,5 kHz 0,07–0,24 %, L/R 0,54. Alle 10 Presets liegen jetzt
   bei 226–315 Hz, 85–96 %, ≤0,35 %, L/R 0,44–0,55. Die 10 Presets stehen im Menü-Ordner SIGNATURE, INIT außerhalb.
+- Kabel: hängen jetzt wie echte (Kette unter Schwerkraft, `cablePath` in `src/Art.cpp`). Demo-Splitter im Render neben dem
+  Logo. Jeder Splitter hat einen An/Aus-Knopf (Cyan-LED oben rechts in der Rosette; aus = Kabel tragen nichts, im Projekt gespeichert).
 - Gestrichen: Buchsen auf der Rückseite (Tom: brauchen wir nicht).
 
 ## Offen / nächster Schritt
