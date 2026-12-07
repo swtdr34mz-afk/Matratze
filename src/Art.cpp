@@ -3,6 +3,7 @@
 #include "Art.h"
 #include "BinaryData.h"
 #include <cmath>
+#include <vector>
 
 using juce::Colour;
 using juce::Image;
@@ -41,6 +42,8 @@ Image pixels(int S, F f)
 
 namespace mz_art {
 
+constexpr float PLUG_LIFT = 11.0f;   /* (how far up the picture a plug's top stands over its jack) */
+
 /* ------------------------------------------------------------------------------------------------- fonts --- */
 static juce::Typeface::Ptr tf(const void *data, int size) { return juce::Typeface::createSystemTypefaceFor(data, (size_t)size); }
 Fonts::Fonts()
@@ -71,91 +74,137 @@ void Cache::trim()
 }
 
 /* -------------------------------------------------------------------------------------------------- knobs --- */
-Image knob(float r, char kind, juce::uint32 seed)
+/* ------------------------------------------------------------------------------------- knobs and jacks --- */
+/* lit, not painted: each point's surface direction (normal) against the lamp up left, a little in front, and the
+ * room reflected in the glossy parts. Made at twice the pixels and scaled down (smooth flutes and rings). */
+namespace {
+struct V3 { float x, y, z; };
+inline V3 nrm(float x, float y, float z) { float n = std::sqrt(x * x + y * y + z * z) + 1e-9f; return { x / n, y / n, z / n }; }
+const V3 LMP = nrm(-0.5f, -0.75f, 1.1f);
+const V3 HV = nrm(LMP.x, LMP.y, LMP.z + 1.0f);
+inline float dot3(V3 a, V3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+inline float smoothstep(float e0, float e1, float x) { float t = clamp01((x - e0) / (e1 - e0)); return t * t * (3.0f - 2.0f * t); }
+float envRefl(V3 n)
 {
-    Rng R(seed), R2(seed + 1u);
-    const int pad = (int)(r * 0.5f);
-    const int S = (int)(2.0f * r + 2.0f * (float)pad);
-    const float d1 = r / 25.0f;   /* (pixels per unit of the preview's knob) */
-    if (kind == 's') {
-        const float rr = r;
-        return pixels(S, [&](float dx, float dy, float &cr, float &cg, float &cb, float &a) {
-            float d = std::hypot(dx, dy);
-            float sd = std::hypot(dx - r * 0.18f, dy - r * 0.26f);
-            float sh = std::pow(clamp01(1.0f - (sd - r * 0.92f) / (r * 0.38f)), 2.0f) * 0.75f;
-            float lit = clampf(-(dx * LX + dy * LY) / rr, -1, 1);
-            float shade = 26.0f + 22.0f * lit;
-            float rim = clamp01((d - rr * 0.82f) / (rr * 0.18f));
-            float col = shade * (1.0f - 0.4f * rim);
-            cr = col; cg = col; cb = col * 1.03f;
-            if (d < rr * 0.3f) {
-                float cv = 150.0f + 80.0f * clampf(-(dx * LX + dy * LY) / (rr * 0.3f), -1, 1);
-                cr = cv; cg = cv; cb = cv * 1.02f;
+    float rx = 2 * n.z * n.x, ry = 2 * n.z * n.y, rz = 2 * n.z * n.z - 1;
+    float up = clamp01(-ry * 0.6f + rz * 0.5f + 0.3f);
+    float lamp = std::exp(-((rx - LMP.x) * (rx - LMP.x) + (ry - LMP.y) * (ry - LMP.y) + (rz - LMP.z) * (rz - LMP.z)) / 0.05f);
+    float win = std::exp(-((rx + 0.1f) * (rx + 0.1f) + (ry + 0.9f) * (ry + 0.9f)) / 0.02f) * 0.4f;
+    return 0.08f + 0.35f * up + 1.6f * lamp + win;
+}
+/* a picture made at twice the size, pixel by pixel (r, g, b 0..1, body coverage 0/1, shadow 0..1), scaled down */
+template <typename F>
+Image lit(int S, F f)
+{
+    const int S2 = S * 2;
+    Image img(Image::ARGB, juce::jmax(1, S2), juce::jmax(1, S2), true);
+    {
+        juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
+        const float c = (float)S2 * 0.5f;
+        for (int y = 0; y < S2; y++)
+            for (int x = 0; x < S2; x++) {
+                float r = 0, g = 0, b = 0, body = 0, sh = 0;
+                f(((float)x - c + 0.5f) * 0.5f, ((float)y - c + 0.5f) * 0.5f, r, g, b, body, sh);
+                float a = body + sh * (1.0f - body);
+                auto *p = (juce::PixelARGB *)bd.getPixelPointer(x, y);
+                p->setARGB(u8(a * 255.0f), u8(clamp01(r) * 255.0f * body), u8(clamp01(g) * 255.0f * body), u8(clamp01(b) * 255.0f * body));
             }
-            float cov = clamp01((r + 0.7f - d) / 1.4f);
-            /* (body over its shadow: the shadow is black) */
-            cr *= cov; cg *= cov; cb *= cov;
-            a = juce::jmax(sh * (1.0f - cov), cov);
-            if (a > 0.0f) { cr /= a; cg /= a; cb /= a; }
-        });
     }
-    const float capr = r * (kind == 'c' ? 0.58f : 0.62f);
-    const float ribs = kind == 'c' ? 32.0f : 24.0f;
-    const float ribPhase = R.next() * 6.283f;
-    const float brushPh = R2.next() * 6.0f;
-    const float specAmt = 40.0f + R.next() * 25.0f;
-    const float bright = (R.next() - 0.5f) * 14.0f;
-    const float wear = R.next();            /* (a few have a duller, rubbed cap) */
-    const float tint = (R.next() - 0.5f) * 4.0f;
-    return pixels(S, [&](float dx, float dy, float &cr, float &cg, float &cb, float &a) {
-        float d = std::hypot(dx, dy), th = std::atan2(dy, dx);
-        float sd = std::hypot(dx - r * 0.18f, dy - r * 0.26f);
-        float sh = std::pow(clamp01(1.0f - (sd - r * 0.92f) / (r * 0.38f)), 2.0f) * 0.75f;
-        float facing = clampf(-(dx * LX + dy * LY) / r, -1, 1);
-        float notch = 0.5f + 0.5f * std::cos(th * ribs + ribPhase);
-        float base = 22.0f + 18.0f * facing;
-        float rib = d > capr * 1.05f ? base * (0.75f + 0.35f * std::pow(notch, 4.0f)) : base;
-        float ring = std::exp(-std::pow((d - capr * 1.12f) / (r * 0.05f), 2.0f)) * 18.0f * clamp01(facing + 0.3f);
-        float col = rib + ring;
-        cr = col; cg = col; cb = col * 1.04f;
-        if (d < capr) {
-            float brush = std::sin(th * 180.0f + brushPh) * 3.0f + std::sin(d / d1 * 1.8f) * 2.0f;
-            float conc = clampf((dx * LX + dy * LY) / capr, -1, 1);
-            float sx = dx + LX * capr * 0.35f, sy = dy + LY * capr * 0.35f;
-            float spec = std::exp(-(sx * sx + sy * sy) / std::pow(capr * 0.5f, 2.0f)) * specAmt * (1.0f - 0.45f * (wear > 0.7f ? 1.0f : 0.0f));
-            float cv = 165.0f + 38.0f * conc + brush + spec * 0.6f + bright;
-            float edge = clamp01((d - capr * 0.9f) / (capr * 0.1f));
-            cv *= 1.0f - 0.35f * edge;
-            cr = cv + tint; cg = cv * 1.005f; cb = cv * 1.02f - tint;
+    return img.rescaled(juce::jmax(1, S), juce::jmax(1, S), juce::Graphics::highResamplingQuality);
+}
+} // namespace
+
+float knobLift(float r) { return r * 0.30f; }
+
+Image knob(float rFull, char kind, juce::uint32 seed)
+{
+    /* a tall Moog knob seen a little from the front: glossy black fluted skirt whose side shows below its top, a
+     * narrow top ring, a big spun-aluminium cap (a pointer knob: a smaller cap) */
+    Rng R(seed);
+    const float rr = rFull;
+    const int pad = (int)(rr * 0.8f);
+    const int S = (int)(2.0f * rr + 2.0f * (float)pad);
+    const float h = knobLift(rr);
+    const float nfl = kind == 'c' ? 18.0f : 14.0f;
+    const float ph = R.next() * 6.28f;
+    const float capr = rr * (kind == 'c' ? 0.74f : kind == 's' ? 0.42f : 0.8f);
+    const float bright = 0.96f + 0.08f * R.next();
+    const float wear = R.next();
+    std::vector<float> rings((size_t)(capr * 2.0f) + 8);
+    {
+        Rng rn(seed + 77u);
+        float prev = 0;
+        for (auto &v : rings) { float n = (rn.next() + rn.next() + rn.next() - 1.5f) * 1.4f; v = (n + prev) * 0.5f; prev = n; }
+    }
+    return lit(S, [&](float dx, float dy, float &cr, float &cg, float &cb, float &body, float &sh) {
+        const float ty = dy + h * 0.5f;
+        const float td = std::hypot(dx, ty), tth = std::atan2(ty, dx);
+        const float rtop = rr * 0.95f * (1.0f + 0.045f * std::abs(std::cos(tth * nfl * 0.5f + ph)) - 0.03f);
+        const bool top = td <= rtop;
+        const float footy = h * 0.5f + std::sqrt(juce::jmax(0.0f, rr * rr - dx * dx));
+        const bool side = !top && std::abs(dx) < rr && dy < footy && dy > -h * 0.5f;
+        float v = 0;
+        if (side) {
+            float a = std::asin(juce::jlimit(-1.0f, 1.0f, dx / rr));
+            V3 n = nrm(std::sin(a) - 0.6f * std::sin(a * nfl * 0.5f + ph), 0.25f, std::cos(a));
+            float sd = juce::jmax(0.0f, dot3(n, LMP)), shh = juce::jmax(0.0f, dot3(n, HV));
+            v = 0.03f + 0.05f * sd + 0.8f * std::pow(shh, 18.0f) + 0.06f * std::pow(shh, 4.0f);
+            v *= 0.75f + 0.25f * smoothstep(footy, -h * 0.5f, dy);
+        } else if (top && td > capr) {
+            float tt = clamp01((td - capr) / (rr * 0.96f - capr));
+            float ux = dx / (td + 1e-6f), uy = ty / (td + 1e-6f);
+            float fl = -std::sin(tth * nfl + ph) * 0.4f * tt;
+            V3 n = nrm(ux * (0.25f + 0.9f * tt * tt) - uy * fl, uy * (0.25f + 0.9f * tt * tt) + ux * fl, 1.0f);
+            float rd = juce::jmax(0.0f, dot3(n, LMP)), rh = juce::jmax(0.0f, dot3(n, HV));
+            v = 0.035f + 0.05f * rd + 0.7f * std::pow(rh, 40.0f) + 0.08f * std::pow(rh, 6.0f) + envRefl(n) * 0.02f + 0.02f * wear * tt;
+        } else if (top) {
+            float t_ = td / capr, chamf = smoothstep(0.9f, 0.99f, t_);
+            float ux = dx / (td + 1e-6f), uy = ty / (td + 1e-6f);
+            V3 n = nrm(ux * 0.85f * chamf, uy * 0.85f * chamf, 1.0f);
+            float thh = -uy * HV.x + ux * HV.y;
+            float s_ = std::sqrt(clamp01(1.0f - thh * thh));
+            float ringv = rings[(size_t)juce::jlimit(0, (int)rings.size() - 1, (int)(td * 2.0f))] * 0.014f;
+            float litv = juce::jlimit(-1.0f, 1.0f, -(dx * HV.x + ty * HV.y) / capr);
+            float cd = juce::jmax(0.0f, dot3(n, LMP));
+            float al = 0.5f + 0.1f * cd + 0.38f * std::pow(s_, 40.0f) + 0.12f * std::pow(s_, 5.0f) + ringv - 0.06f * t_ + 0.12f * litv;
+            float chs = std::pow(juce::jmax(0.0f, dot3(n, HV)), 25.0f);
+            v = (al * (1 - chamf) + chamf * (0.22f + 0.9f * chs)) * bright;
         }
-        float cov = clamp01((r + 0.7f - d) / 1.4f);
-        cr *= cov; cg *= cov; cb *= cov;
-        a = juce::jmax(sh * (1.0f - cov), cov);
-        if (a > 0.0f) { cr /= a; cg /= a; cb /= a; }
+        cr = v; cg = v * 1.01f; cb = v * 1.03f;
+        body = (top || side) ? 1.0f : 0.0f;
+        /* shadow on the panel: soft and long down right; a contact shadow round the foot */
+        float sdist = std::hypot(dx - rr * 0.2f, dy - h * 0.5f - rr * 0.25f);
+        float s1 = std::pow(clamp01(1.0f - (sdist - rr * 0.8f) / (rr * 0.7f)), 1.5f) * 0.6f;
+        float cdist = std::hypot(dx, (dy - h * 0.5f) / 0.95f);
+        sh = juce::jmax(s1, clamp01(1.0f - (cdist - rr) / (rr * 0.1f)) * 0.8f);
     });
 }
 
-Image jack(float r, juce::uint32 seed)
+Image jack(float rr, juce::uint32 seed)
 {
+    /* a chrome hex nut on a threaded bushing, the deep hole in it */
     Rng R(seed);
-    const float ph = R.next() * 3.0f;
-    const int pad = (int)(r * 0.4f);
-    const int S = (int)(2.0f * r + 2.0f * (float)pad);
-    return pixels(S, [&](float dx, float dy, float &cr, float &cg, float &cb, float &a) {
+    const float rot = R.next() * juce::MathConstants<float>::pi / 3.0f;
+    const int pad = (int)(rr * 0.6f);
+    const int S = (int)(2.0f * rr + 2.0f * (float)pad);
+    return lit(S, [&](float dx, float dy, float &cr, float &cg, float &cb, float &body, float &sh) {
+        const float sixth = juce::MathConstants<float>::pi / 3.0f;
         float d = std::hypot(dx, dy), th = std::atan2(dy, dx);
-        float sd = std::hypot(dx - r * 0.15f, dy - r * 0.22f);
-        float sh = std::pow(clamp01(1.0f - (sd - r * 0.95f) / (r * 0.3f)), 2.0f) * 0.55f;
-        float rib = 0.5f + 0.5f * std::cos(th * 30.0f + ph);
-        float lit = clampf(-(dx * LX + dy * LY) / r, -1, 1);
-        float v = 150.0f + 55.0f * lit + 25.0f * rib * (d > r * 0.72f ? 1.0f : 0.0f);
-        if (d < r * 0.72f) v = 175.0f + 45.0f * clampf((dx * LX + dy * LY) / r, -1, 1);
-        if (d < r * 0.5f) v = 30.0f + 10.0f * lit;
-        if (d < r * 0.38f) v = 8.0f;
-        cr = v; cg = v; cb = v * 1.02f;
-        float cov = clamp01((r + 0.7f - d) / 1.4f);
-        cr *= cov; cg *= cov; cb *= cov;
-        a = juce::jmax(sh * (1.0f - cov), cov);
-        if (a > 0.0f) { cr /= a; cg /= a; cb /= a; }
+        float rel = th - rot;
+        rel -= std::floor(rel / sixth) * sixth;
+        float hexd = d * std::cos(rel - sixth * 0.5f);
+        float face = std::floor((th - rot) / sixth);
+        float fa = rot + face * sixth + sixth * 0.5f;
+        float bev = smoothstep(0.78f, 0.95f, hexd / rr);
+        V3 n = nrm(std::cos(fa) * bev * 0.9f, std::sin(fa) * bev * 0.9f, 1.0f);
+        float diff = juce::jmax(0.0f, dot3(n, LMP)), hh = juce::jmax(0.0f, dot3(n, HV));
+        float v = 0.38f + 0.25f * diff + 0.7f * std::pow(hh, 30.0f) + envRefl(n) * 0.12f;
+        if (d <= rr * 0.55f) v = 0.35f + 0.25f * juce::jlimit(-1.0f, 1.0f, -(dx * LMP.x + dy * LMP.y) / (rr * 0.55f)) + 0.08f * std::sin(d * 2.2f * 25.0f / rr);
+        if (d <= rr * 0.36f) v = 0.02f + 0.06f * clamp01((dx * LMP.x + dy * LMP.y) / (rr * 0.36f));
+        cr = v; cg = v * 1.005f; cb = v * 1.02f;
+        body = hexd <= rr * 0.95f ? 1.0f : 0.0f;
+        float sd = std::hypot(dx - rr * 0.12f, dy - rr * 0.2f);
+        sh = std::pow(clamp01(1.0f - (sd - rr * 0.85f) / (rr * 0.4f)), 1.5f) * 0.5f;
     });
 }
 
@@ -441,45 +490,145 @@ Colour cableColour(int i)
     return Colour(c[((i % NCABLECOLOURS) + NCABLECOLOURS) % NCABLECOLOURS]);
 }
 
-void plug(juce::Graphics &g, juce::Point<float> p, Colour c)
+/* a plug standing in its jack (seen a little from the front: its side shows), its top higher up the picture */
+static void plugBody(juce::Graphics &g, juce::Point<float> p)
 {
-    g.setColour(Colour(0x6e000000));
-    g.fillEllipse(p.x - 8.0f + 3.0f, p.y - 8.0f + 4.0f, 16.0f, 16.0f);
-    juce::ColourGradient pg(c.brighter(0.35f), p.x - 4.0f, p.y - 5.0f, c.darker(0.5f), p.x + 6.0f, p.y + 7.0f, true);
-    g.setGradientFill(pg);
-    g.fillEllipse(p.x - 7.5f, p.y - 7.5f, 15.0f, 15.0f);
-    g.setColour(c.darker(0.4f));
-    g.drawEllipse(p.x - 7.5f, p.y - 7.5f, 15.0f, 15.0f, 0.8f);
-    g.setColour(c.brighter(0.6f).withAlpha(0.7f));
-    g.fillEllipse(p.x - 4.0f, p.y - 5.0f, 3.5f, 3.5f);
-    /* the plug's grip: rings */
-    g.setColour(Colour(0x30000000));
-    g.drawEllipse(p.x - 5.0f, p.y - 5.0f, 10.0f, 10.0f, 0.6f);
+    const float pr = 4.6f, lift = PLUG_LIFT;
+    auto t = p.translated(0.0f, -lift);
+    juce::Path body;
+    body.addRectangle(p.x - pr, t.y, pr * 2.0f, lift);
+    body.addEllipse(p.x - pr, p.y - pr * 0.45f, pr * 2.0f, pr * 0.9f);
+    juce::ColourGradient bg(Colour(0xff4a4a50), p.x - pr, p.y, Colour(0xff0c0c0d), p.x + pr, p.y, false);
+    bg.addColour(0.18, Colour(0xff6e6e76));
+    bg.addColour(0.32, Colour(0xff1c1c1f));
+    bg.addColour(0.8, Colour(0xff121214));
+    g.setGradientFill(bg);
+    g.fillPath(body);
+    for (int k = 0; k < 5; k++) {   /* the grip's rings */
+        float yy = p.y - lift * (0.2f + 0.11f * (float)k);
+        juce::Path arc;
+        arc.addCentredArc(p.x, yy, pr, pr * 0.45f, 0.0f, juce::MathConstants<float>::halfPi, juce::MathConstants<float>::halfPi * 3.0f, true);
+        g.setColour(Colour(0xc0060607));
+        g.strokePath(arc, juce::PathStrokeType(0.5f));
+    }
+    g.setColour(Colour(0xff26262a));
+    g.fillEllipse(t.x - pr, t.y - pr * 0.45f, pr * 2.0f, pr * 0.9f);
 }
 
-void cable(juce::Graphics &g, juce::Point<float> a, juce::Point<float> b, Colour c, float sag, bool body)
+void plug(juce::Graphics &g, juce::Point<float> p, Colour c)
 {
-    if (body) {
-        float mx = (a.x + b.x) * 0.5f;
-        float my = juce::jmax(a.y, b.y) + std::abs(a.x - b.x) * 0.22f + sag;
-        juce::Path p;
-        p.startNewSubPath(a);
-        p.quadraticTo(mx, my, b.x, b.y);
-        juce::Path sh(p);
-        sh.applyTransform(juce::AffineTransform::translation(6.0f, 10.0f));
-        g.setColour(Colour(0x50000000));
-        g.strokePath(sh, juce::PathStrokeType(7.0f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour(c.darker(0.25f));
-        g.strokePath(p, juce::PathStrokeType(5.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        g.setColour(c);
-        g.strokePath(p, juce::PathStrokeType(4.6f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
-        juce::Path hl(p);
-        hl.applyTransform(juce::AffineTransform::translation(-1.1f, -1.4f));
-        g.setColour(c.brighter(0.7f).withAlpha(0.55f));
-        g.strokePath(hl, juce::PathStrokeType(1.3f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    juce::ignoreUnused(c);
+    plugBody(g, p);
+}
+
+/* the cable's way: out of each boot along the plug's axis (leaning toward the other end), then a wide bend into
+ * the hanging arc - one smooth line, no corner where boot and cable meet */
+static std::vector<juce::Point<float>> cablePath(juce::Point<float> a, juce::Point<float> b, float sag, int &bootN)
+{
+    auto bez = [](juce::Point<float> p0, juce::Point<float> c1, juce::Point<float> c2, juce::Point<float> p1, float t) {
+        float u = 1 - t;
+        return p0 * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + p1 * (t * t * t);
+    };
+    float sgn = b.x >= a.x ? 1.0f : -1.0f;
+    juce::Point<float> ax(0.28f * sgn, -1.0f), bx(-0.28f * sgn, -1.0f);
+    ax /= ax.getDistanceFromOrigin();
+    bx /= bx.getDistanceFromOrigin();
+    const float boot = 9.0f;
+    auto a2 = a + ax * boot, b2 = b + bx * boot;
+    float span = std::abs(b2.x - a2.x);
+    auto mid = (a2 + b2) * 0.5f + juce::Point<float>(0.0f, sag);
+    float k = juce::jmin(14.0f, 6.0f + a.getDistanceFrom(b) * 0.1f);
+    std::vector<juce::Point<float>> pts;
+    bootN = 12;
+    for (int i = 0; i < bootN; i++) pts.push_back(a + (a2 - a) * ((float)i / (float)bootN));
+    const int n = 60;
+    for (int i = 0; i <= n; i++) pts.push_back(bez(a2, a2 + ax * k, mid + juce::Point<float>(-sgn * span * 0.3f, 0.0f), mid, (float)i / n));
+    for (int i = 1; i <= n; i++) pts.push_back(bez(mid, mid + juce::Point<float>(sgn * span * 0.3f, 0.0f), b2 + bx * k, b2, (float)i / n));
+    for (int i = 1; i <= bootN; i++) pts.push_back(b2 + (b - b2) * ((float)i / (float)bootN));
+    return pts;
+}
+
+void cable(juce::Graphics &g, juce::Point<float> a, juce::Point<float> b, Colour c, float sag, bool bodyShown)
+{
+    auto at = a.translated(0.0f, -PLUG_LIFT), bt = b.translated(0.0f, -PLUG_LIFT);
+    int bootN = 0;
+    auto pts = cablePath(at, bt, sag, bootN);
+    const int n = (int)pts.size();
+    /* shadows: the plugs', and the cable's - further off where it hangs higher (its ends stand up on the plugs) */
+    for (auto p : { a, b }) {
+        g.setColour(Colour(0x38000000));
+        g.fillEllipse(p.x - 1.0f, p.y - 2.0f, 13.0f, 11.0f);
+        g.fillEllipse(p.x + 2.0f, p.y + 1.0f, 9.0f, 8.0f);
     }
-    plug(g, a, c);
-    plug(g, b, c);
+    if (bodyShown) {
+        for (int pass = 0; pass < 3; pass++) {
+            juce::Path sp;
+            for (int i = 0; i < n; i++) {
+                float t = (float)i / (float)(n - 1);
+                float hgt = 12.0f + 22.0f * std::sin(juce::MathConstants<float>::pi * t);
+                auto q = pts[(size_t)i] + juce::Point<float>(hgt * 0.45f, hgt * 0.8f);
+                if (i == 0) sp.startNewSubPath(q); else sp.lineTo(q);
+            }
+            g.setColour(Colour(0xff000000).withAlpha(0.10f + 0.06f * (float)pass));
+            g.strokePath(sp, juce::PathStrokeType(9.0f - 2.5f * (float)pass, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        }
+    }
+    plugBody(g, a);
+    plugBody(g, b);
+    if (!bodyShown) return;
+    /* the cable: one stroke along the whole way (edge, body, the lamp's sheen on its upper side) */
+    juce::Path cp;
+    for (int i = 0; i < n; i++) { if (i == 0) cp.startNewSubPath(pts[0]); else cp.lineTo(pts[(size_t)i]); }
+    const float cw = 4.6f;
+    g.setColour(c.darker(0.9f));
+    g.strokePath(cp, juce::PathStrokeType(cw * 1.25f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    g.setColour(c);
+    g.strokePath(cp, juce::PathStrokeType(cw * 0.92f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    juce::Path hp;
+    for (int i = 0; i < n; i++) {
+        auto d = pts[(size_t)juce::jmin(n - 1, i + 1)] - pts[(size_t)juce::jmax(0, i - 1)];
+        float L = d.getDistanceFromOrigin() + 1e-6f;
+        juce::Point<float> nn(-d.y / L, d.x / L);
+        if (nn.x * -0.55f + nn.y * -0.83f < 0) nn = -nn;
+        auto q = pts[(size_t)i] + nn * (cw * 0.2f);
+        if (i == 0) hp.startNewSubPath(q); else hp.lineTo(q);
+    }
+    g.setColour(c.brighter(0.8f).withAlpha(0.6f));
+    g.strokePath(hp, juce::PathStrokeType(cw * 0.22f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+    /* the boots: molded black, wide at the plug, narrowing to the cable along the same line */
+    for (int end = 0; end < 2; end++) {
+        juce::Path boot;
+        std::vector<juce::Point<float>> l, r;
+        for (int k = 0; k <= bootN; k++) {
+            int i = end == 0 ? k : n - 1 - k;
+            float u = (float)k / (float)bootN;
+            float w = cw * 0.62f + (4.6f * 0.78f - cw * 0.62f) * (1.0f - std::pow(u, 1.4f));
+            auto d = pts[(size_t)juce::jmin(n - 1, i + 1)] - pts[(size_t)juce::jmax(0, i - 1)];
+            float L = d.getDistanceFromOrigin() + 1e-6f;
+            juce::Point<float> nn(-d.y / L, d.x / L);
+            l.push_back(pts[(size_t)i] + nn * w);
+            r.push_back(pts[(size_t)i] - nn * w);
+        }
+        boot.startNewSubPath(l[0]);
+        for (size_t k = 1; k < l.size(); k++) boot.lineTo(l[k]);
+        for (size_t k = r.size(); k-- > 0;) boot.lineTo(r[k]);
+        boot.closeSubPath();
+        auto p0 = pts[(size_t)(end == 0 ? 0 : n - 1)];
+        juce::ColourGradient bg(Colour(0xff55555c), p0.x - 4.0f, p0.y, Colour(0xff111113), p0.x + 4.0f, p0.y, false);
+        bg.addColour(0.3, Colour(0xff222225));
+        g.setGradientFill(bg);
+        g.fillPath(boot);
+        for (int k = 1; k <= 3; k++) {   /* its ribs */
+            int i = end == 0 ? k * bootN / 4 : n - 1 - k * bootN / 4;
+            auto d = pts[(size_t)juce::jmin(n - 1, i + 1)] - pts[(size_t)juce::jmax(0, i - 1)];
+            float L = d.getDistanceFromOrigin() + 1e-6f;
+            juce::Point<float> nn(-d.y / L, d.x / L);
+            float u = (float)(k * bootN / 4) / (float)bootN;
+            float w = (cw * 0.62f + (4.6f * 0.78f - cw * 0.62f) * (1.0f - std::pow(u, 1.4f))) * 0.95f;
+            g.setColour(Colour(0xd0050506));
+            g.drawLine(juce::Line<float>(pts[(size_t)i] + nn * w, pts[(size_t)i] - nn * w), 0.5f);
+        }
+    }
 }
 
 void waveIcon(juce::Graphics &g, float x, float y, const juce::String &t, float s)

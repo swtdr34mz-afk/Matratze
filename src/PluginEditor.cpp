@@ -101,14 +101,17 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        auto c = getLocalBounds().toFloat().getCentre();
+        /* the white dot on the knob's top ring (the top drawn higher than the foot: the knob's height) */
+        const float rr = r * 0.92f;
+        auto c = getLocalBounds().toFloat().getCentre().translated(0.0f, -mz_art::knobLift(rr));
         float a = juce::degreesToRadians(135.0f + 270.0f * juce::jlimit(0.0f, 1.0f, norm(param, value())));
-        float capr = r * (kind == 'c' ? 0.58f : 0.62f);
-        juce::Point<float> dot(c.x + std::cos(a) * capr * 0.82f, c.y + std::sin(a) * capr * 0.82f);
-        float dr = r * (0.075f + 0.01f * dotJitter);
-        g.setColour(Colour(0x40000000));
-        g.fillEllipse(dot.x - dr + 0.3f, dot.y - dr + 0.5f, dr * 2, dr * 2);
-        g.setColour(Colour(236, 236, 230));
+        float capr = rr * (kind == 'c' ? 0.74f : 0.8f);
+        float pr = (capr + rr * 0.93f) * 0.5f;
+        juce::Point<float> dot(c.x + std::cos(a) * pr, c.y + std::sin(a) * pr);
+        float dr = rr * (0.055f + 0.008f * dotJitter);
+        g.setColour(Colour(0x50000000));
+        g.fillEllipse(dot.x - dr + 0.2f, dot.y - dr + 0.35f, dr * 2, dr * 2);
+        g.setColour(Colour(242, 242, 236));
         g.fillEllipse(dot.x - dr, dot.y - dr, dr * 2, dr * 2);
     }
     bool hitTest(int x, int y) override { return getLocalBounds().toFloat().getCentre().getDistanceFrom({ (float)x, (float)y }) < r * 1.12f; }
@@ -168,15 +171,17 @@ public:
         auto c = centre();
         int i = index();
         float a = angs[(size_t)i];
+        /* the pointer: a white line on the black skirt's top, from the small cap out to the rim */
+        const float rr = r * 0.92f;
+        auto tc = c.translated(0.0f, -mz_art::knobLift(rr));
         juce::Point<float> u(std::cos(a), std::sin(a));
         juce::Path p;
-        p.startNewSubPath(c + u * r * 0.3f);
-        p.lineTo(c + u * r * 0.95f);
-        g.setColour(Colour(0x50000000));
-        g.strokePath(p, juce::PathStrokeType(r * 0.14f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
-                     juce::AffineTransform::translation(0.4f, 0.6f));
-        g.setColour(Colour(228, 228, 222));
-        g.strokePath(p, juce::PathStrokeType(r * 0.13f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        p.startNewSubPath(tc + u * rr * 0.46f);
+        p.lineTo(tc + u * rr * 0.9f);
+        g.setColour(Colour(0x60000000));
+        g.strokePath(p, juce::PathStrokeType(rr * 0.12f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), juce::AffineTransform::translation(0.3f, 0.5f));
+        g.setColour(Colour(240, 240, 234));
+        g.strokePath(p, juce::PathStrokeType(rr * 0.09f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         if (voices) {
             /* the chosen mode in cyan, and PARA or POLY */
             auto &f = panel.res.fonts;
@@ -740,12 +745,12 @@ public:
         bool shown = panel.proc.cablesShown.load();
         for (auto &k : panel.proc.cables) {
             auto a = panel.nodePos(k.a), b = panel.nodePos(k.b);
-            float sag = juce::jlimit(8.0f, 60.0f, a.getDistanceFrom(b) * 0.12f);
+            float sag = juce::jlimit(10.0f, 70.0f, a.getDistanceFrom(b) * 0.18f);
             art::cable(g, a, b, art::cableColour(k.colour), sag, shown);
         }
         if (panel.dragFrom >= 0) {
             auto a = panel.nodePos(panel.dragFrom), b = panel.dragAt;
-            art::cable(g, a, b, art::cableColour(panel.dragColour), juce::jlimit(8.0f, 60.0f, a.getDistanceFrom(b) * 0.12f), true);
+            art::cable(g, a, b, art::cableColour(panel.dragColour), juce::jlimit(10.0f, 70.0f, a.getDistanceFrom(b) * 0.18f), true);
         }
     }
     Panel &panel;
@@ -1354,7 +1359,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
     case KNOB: case KNOB_BIP: case KNOB_CUT: {
         float r = e.size;
         char k = e.kind == KNOB_CUT ? 'c' : 'k';
-        drawCentred(g, cache.get("knob" + ds + "_" + juce::String(seed) + k, [&] { return knob(r * d, k, seed); }), e.x, e.y, d);
+        drawCentred(g, cache.get("knob" + ds + "_" + juce::String(seed) + k, [&] { return knob(r * 0.92f * d, k, seed); }), e.x, e.y - knobLift(r * 0.92f) * 0.5f, d);
         ticks(e.x, e.y, r, e.kind == KNOB_CUT ? 31 : 11);
         if (e.kind == KNOB_BIP) {
             float rr = r * 1.55f;
@@ -1384,7 +1389,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
     }
     case SELECTOR: case SELECTOR_VOICES: {
         float r = e.size;
-        drawCentred(g, cache.get("sel" + ds + "_" + juce::String(seed), [&] { return knob(r * d, 's', seed); }), e.x, e.y, d);
+        drawCentred(g, cache.get("sel" + ds + "_" + juce::String(seed), [&] { return knob(r * 0.92f * d, 's', seed); }), e.x, e.y - knobLift(r * 0.92f) * 0.5f, d);
         auto opts = options(e);
         int n = opts.size();
         float span = n == 4 ? 100.0f : 150.0f;
