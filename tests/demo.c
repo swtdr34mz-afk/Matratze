@@ -94,6 +94,12 @@ static float corr(const float *a, const float *b, int n)
     return (float)(ab / sqrt(aa * bb + 1e-20));
 }
 /* the share of the energy above 4 kHz (a simple high-pass: two one-poles) */
+static float tone(const float *x, int n, float hz)   /* the level of one frequency (Goertzel) */
+{
+    float w = 2.0f * 3.14159265f * hz / SR, cf = 2.0f * cosf(w), s1 = 0, s2 = 0;
+    for (int i = 0; i < n; i++) { float s0 = x[i] + cf * s1 - s2; s2 = s1; s1 = s0; }
+    return sqrtf(s1 * s1 + s2 * s2 - cf * s1 * s2) / (float)n;
+}
 static float hfShare(const float *x, int n)
 {
     double all = 0, hi = 0;
@@ -236,6 +242,41 @@ int main(void)
     }
 
     printf("voices\n");
+    {   /* PARA 4 like the hardware: hold a bass, play a melody above it - each key its own VCO */
+        mz_t *m = with_text("voiceMode=2 osc1Oct=1 osc2Oct=1 osc3Oct=1 osc4Oct=1 osc1Wave=1 osc2Wave=1 osc3Wave=1 osc4Wave=1 "
+                            "mix1=0.5 mix2=0.5 mix3=0.5 mix4=0.5 cutoff=1 eg1Sustain=1 eg2Sustain=1 eg2Release=0.6 drift=0 "
+                            "osc2Freq=0 osc3Freq=0 osc4Freq=0");
+        float hiHz = 440.0f * powf(2.0f, (73 - 69) / 12.0f);
+        mz_note_on(m, 36, 100);
+        render(m, l, r, SR / 2);
+        float bassOnly = rms(l + SR / 4, SR / 4);
+        mz_note_on(m, 73, 100);
+        render(m, l, r, SR / 2);
+        float both = tone(l + SR / 4, SR / 4, hiHz);
+        mz_note_off(m, 73);
+        render(m, l, r, SR / 2);
+        float after = tone(l + SR / 4, SR / 4, hiHz);
+        check(both > 0.0f && after < both * 0.05f, "PARA 4: a released melody note stops while the bass is held (no note left ringing)");
+        float bassAgain = rms(l + SR / 4, SR / 4);
+        check(fabsf(bassAgain - bassOnly) < bassOnly * 0.25f, "PARA 4: the held bass alone sounds the same before and after (free VCOs are silent)");
+        mz_note_off(m, 36);
+        render(m, l, r, SR / 8);
+        check(rms(l, SR / 8) > bassOnly * 0.2f, "PARA 4: after the last key the notes fade with the envelope's release");
+        mz_free(m);
+        /* the bass alone: one VCO, not four in unison (quiet mixer, no saturation in the way) */
+        float lv[2];
+        for (int k = 0; k < 2; k++) {
+            mz_t *u = with_text(k ? "voiceMode=0 mix1=0.15 mix2=0.15 mix3=0.15 mix4=0.15 cutoff=1 eg2Sustain=1 drift=0"
+                                  : "voiceMode=2 mix1=0.15 mix2=0.15 mix3=0.15 mix4=0.15 cutoff=1 eg2Sustain=1 drift=0");
+            mz_note_on(u, 36, 100);
+            render(u, l, r, SR / 2);
+            lv[k] = rms(l + SR / 4, SR / 4);
+            mz_free(u);
+        }
+        float bassOne = lv[0], mono = lv[1];
+
+        check(bassOne < mono * 0.75f, "PARA 4: one key held sounds one VCO (MONO: all four)");
+    }
     {
         mz_t *m = with_text("voiceMode=4 split=1 splitKey=48 splitLevel=1 eg2Sustain=1");
         mz_note_on(m, 36, 100);

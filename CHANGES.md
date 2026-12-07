@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- PARA modes like the hardware: each key its own oscillator with its own gate - a released key's oscillator goes quiet while others are held (no notes left ringing), free oscillators are silent, all fade together after the last key; PARAPHONIC UNISON off by default (as on the hardware)
 - the SWTDR34MZ logo on the PERFORMANCE module; the LFO and delay LEDs clear of their knobs' names
 - STUDIO VIEW: the hints sit in the free space beside the last sections (no longer over the faders), fader names keep a gap to their neighbours
 - the window opens at a comfortable size the first time (at most the standard size and 70 % of the screen; it was far too big in FL Studio) and never larger than the screen

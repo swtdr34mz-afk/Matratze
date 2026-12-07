@@ -83,7 +83,7 @@ enum { MZ_KNOB, MZ_BIP, MZ_CHOICE, MZ_BOOL, MZ_INT };
     X(P_MOD_WHEEL, "modWheel", "MOD WHEEL", 0, 1, 0, MZ_KNOB, 0) \
     X(P_DLY_BRIGHT, "dlyBright", "DELAY BRIGHT", 0, 1, 0, MZ_BOOL, 0) \
     X(P_DLY_BEND, "dlySyncBend", "DELAY SYNC BEND", 0, 1, 1, MZ_BOOL, 0) \
-    X(P_PARA_UNISON, "paraUnison", "PARAPHONIC UNISON", 0, 1, 1, MZ_BOOL, 0) \
+    X(P_PARA_UNISON, "paraUnison", "PARAPHONIC UNISON", 0, 1, 0, MZ_BOOL, 0) \
     X(P_BEND_RANGE, "bendRange", "BEND RANGE", 1, 12, 2, MZ_INT, 0) \
     X(P_KB_OCTAVE, "kbOctave", "KB OCTAVE", -2, 2, 0, MZ_INT, 0) \
     X(P_VELOCITY, "velocity", "VELOCITY", 0, 1, 0.3f, MZ_KNOB, 0) \

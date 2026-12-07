@@ -35,6 +35,8 @@ typedef struct {
     int gate;          /* the keyboard's gate */
     int trig;          /* a new attack asked for */
     float target[4];   /* each VCO's note (para: its own) */
+    float oscGate[4];  /* para: each VCO's own gate - on while its key is held (all on in the release after the last key) */
+    float oscLev[4];   /* (smoothed, a few ms: no click)*/
     float pitch[4];    /* (glided) */
     osc_t osc[4];
     ladder_t f1, f2;
@@ -372,6 +374,14 @@ static void paraAssign(mz_t *m, int newNote, int newVel)
         int s = slots == 1 ? 0 : slots == 2 ? o / 2 : o;
         v->target[o] = (float)slotPitch[s];
     }
+    /* each VCO's own gate, as on the hardware: a VCO sounds while its key is held; a released key's VCO goes quiet
+     * while others are still held (no left-over notes ringing on); free VCOs are silent (unless PARAPHONIC UNISON).
+     * After the last key all keep their notes and fade together with the envelope's release. */
+    if (ns > 0)
+        for (int o = 0; o < 4; o++) {
+            int s = slots == 1 ? 0 : slots == 2 ? o / 2 : o;
+            v->oscGate[o] = (m->slotHeld[s] || unison) ? 1.0f : 0.0f;
+        }
     if (ns > 0) {
         int newest = sounding[ns - 1];
         int retrig = !wasGate || (newNote >= 0 && m->p[P_MULTI_TRIG] > 0.5f);
@@ -801,6 +811,8 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     for (int k = 0; k < 4; k++) v->drift[k] += (v->driftTarget[k] - v->drift[k]) * 0.0002f;
 
     /* the oscillators */
+    int para = polyCount(m) == 0 && v == &m->v[0];
+    float gateC = 1.0f / (0.004f * (float)sr);
     float pin = 0.0f;
     float lfo = m->lfoVal;
     int masterWrapped = 0;
@@ -841,6 +853,10 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
             y = t < pw ? 1.0f : -1.0f;
             y += polyblep(t, adt) - polyblep(fmod(t + 1.0 - pw, 1.0), adt);
             if (w == 3) y = y * 0.8f + (1.0f - 2.0f * pw) * 0.8f;   /* (the narrow pulse without its DC) */
+        }
+        if (para) {
+            v->oscLev[k] += (v->oscGate[k] - v->oscLev[k]) * gateC;
+            y *= v->oscLev[k];
         }
         o[J_OSC1_OUT + k * 4] = y * 5.0f;
         masterWrapped = wrapped;
