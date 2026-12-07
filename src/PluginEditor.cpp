@@ -71,6 +71,17 @@ float jackRoom(const mz_layout::Element &e)
     }
     return room;
 }
+/* the room a text centred at x has inside its section (its frame and the dividers), a little air kept */
+float edgeRoom(const mz_layout::Element &e, float x)
+{
+    const auto &sec = mz_layout::sections[e.section];
+    float left = sec.x0, right = sec.x1;
+    for (int k = 0; k < sec.ndivs; k++) {
+        if (sec.divs[k] <= x) left = juce::jmax(left, sec.divs[k]);
+        else right = juce::jmin(right, sec.divs[k]);
+    }
+    return 2.0f * juce::jmin(x - left, right - x) - 10.0f;
+}
 /* the same for a button's name: the room to the next button on its row */
 float buttonRoom(const mz_layout::Element &e, float most)
 {
@@ -1454,13 +1465,13 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         juce::String lab(e.label);
         if (lab.isNotEmpty()) {
             if (e.kind == JACK_OUT) {
-                float room = jackRoom(e), tw0 = textWidth(fS, lab), tw = juce::jmin(tw0, juce::jmax(room - 4.8f, tw0 * 0.78f));
+                float room = juce::jmin(jackRoom(e), edgeRoom(e, e.x)), tw0 = textWidth(fS, lab), tw = juce::jmin(tw0, juce::jmax(room - 4.8f, tw0 * 0.78f));
                 auto box = juce::Rectangle<float>(tw + 4.8f, fS.getAscent() * 0.72f + 4.8f).withCentre({ e.x, e.y + 18.0f });
                 g.setColour(Colour(210, 212, 214));
                 g.fillRect(box);
                 textAt(g, e.x, e.y + 18.0f, lab, fS, DARK, room - 4.8f);
             } else
-                textAt(g, e.x, e.y + 18.0f, lab, fS, TXT, jackRoom(e));
+                textAt(g, e.x, e.y + 18.0f, lab, fS, TXT, juce::jmin(jackRoom(e), edgeRoom(e, e.x)));
         }
         break;
     }
@@ -1518,7 +1529,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
             textAt(g, e.x + 50.0f, e.y - 22.0f, "POLY", fS, TXT);
             textAt(g, e.x, e.y + 38.0f, e.label, fL, TXT);
         } else
-            textAt(g, e.x, e.y + r + 18.0f, e.label, fL, TXT, 100.0f);
+            textAt(g, e.x, e.y + r + 18.0f, e.label, fL, TXT, juce::jmin(100.0f, edgeRoom(e, e.x)));
         break;
     }
     case TOGGLE: case TOGGLE_H: case TOGGLE_OCT: {
@@ -1528,10 +1539,19 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
             for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 36.0f + (float)i * 36.0f, e.y + 20.0f, opts[i], f8, TXT);
             textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT);
         } else if (e.kind == TOGGLE && e.flags == 0) {
-            for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 6.0f + (float)i * 27.0f, e.y + 27.0f, opts[i], fo, TXT, 25.0f);
-            textAt(g, e.x + 21.0f, e.y + 40.0f, e.label, fL, TXT);
+            for (int i = 0; i < opts.size(); i++) {   /* the three positions centred under the switch */
+                float ox = e.x - 27.0f + (float)i * 27.0f;
+                textAt(g, ox, e.y + 27.0f, opts[i], fo, TXT, juce::jmin(25.0f, edgeRoom(e, ox)));
+            }
+            textAt(g, e.x, e.y + 40.0f, e.label, fL, TXT, edgeRoom(e, e.x));
         } else {
-            for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 42.0f + (float)i * 42.0f, e.y + 21.0f, opts[i], fo, TXT, 39.0f);
+            /* the outer positions come in where the section is narrow (OUTPUT), so no word touches a frame */
+            const auto &sec = sections[e.section];
+            float sp = juce::jmin(42.0f, juce::jmin(e.x - sec.x0, sec.x1 - e.x) - 23.0f);
+            for (int i = 0; i < opts.size(); i++) {
+                float ox = e.x - sp + (float)i * sp;
+                textAt(g, ox, e.y + 21.0f, opts[i], fo, TXT, juce::jmin(39.0f, edgeRoom(e, ox)));
+            }
             textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT, 120.0f);
         }
         break;

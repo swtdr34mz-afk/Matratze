@@ -18,15 +18,15 @@ enum Kind { JACK_IN, JACK_OUT, KNOB, KNOB_BIP, KNOB_CUT, SELECTOR, TOGGLE, TOGGL
 struct Element { Kind kind; float x, y, size; const char *label, *id, *options; int flags, section; };
 
 static const Element elements[] = {
-    { JACK_IN, 58.0f, 117.0f, 9.2f, "RATE / DIV IN", "arpRateIn", "", 0, 0 },
+    { JACK_IN, 65.0f, 117.0f, 9.2f, "RATE / DIV IN", "arpRateIn", "", 0, 0 },
     { JACK_OUT, 188.0f, 117.0f, 9.2f, "CV OUT", "kbCvOut", "", 0, 0 },
     { JACK_OUT, 100.0f, 167.0f, 9.2f, "VEL OUT", "velOut", "", 0, 0 },
     { JACK_OUT, 150.0f, 167.0f, 9.2f, "GATE OUT", "gateOut", "", 0, 0 },
     { KNOB, 110.0f, 240.0f, 25.0f, "RATE / DIV", "arpRate", "", 0, 0 },
     { LED, 150.0f, 214.0f, 3.6f, "", "led:arp", "", 0, 0 },
-    { TOGGLE, 53.0f, 322.0f, 0.0f, "MODE", "arpMode", "ARP|SEQ|REC", 0, 0 },
-    { TOGGLE, 53.0f, 387.0f, 0.0f, "DIRECTION", "arpDir", "ORD|FW/BW|RND", 0, 0 },
-    { TOGGLE, 53.0f, 450.0f, 0.0f, "OCT / BANK", "arpOct", "1|2|3", 0, 0 },
+    { TOGGLE, 74.0f, 322.0f, 0.0f, "MODE", "arpMode", "ARP|SEQ|REC", 0, 0 },
+    { TOGGLE, 74.0f, 387.0f, 0.0f, "DIRECTION", "arpDir", "ORD|FW/BW|RND", 0, 0 },
+    { TOGGLE, 74.0f, 450.0f, 0.0f, "OCT / BANK", "arpOct", "1|2|3", 0, 0 },
     { SELECTOR, 170.0f, 382.0f, 19.0f, "SEQUENCE", "seqNum", "1|2|3|4", 0, 0 },
     { BUTTON, 73.0f, 540.0f, 32.0f, "REST", "act:rest", "", 0, 0 },
     { BUTTON, 128.0f, 540.0f, 32.0f, "TIE", "act:tie", "", 0, 0 },

@@ -25,10 +25,10 @@ def mod(name, x0, x1, els, divs=()):
     MODS.append(dict(name=name, x0=x0, x1=x1, els=els, divs=divs))
 
 mod('ARP/SEQ', 75, 270, [
-    (J, 105, 92, 'RATE / DIV IN'), (JO, 235, 92, 'CV OUT'), (JO, 147, 142, 'VEL OUT'), (JO, 197, 142, 'GATE OUT'),
+    (J, 112, 92, 'RATE / DIV IN'), (JO, 235, 92, 'CV OUT'), (JO, 147, 142, 'VEL OUT'), (JO, 197, 142, 'GATE OUT'),
     (K, 157, 215, 'RATE / DIV'), (LED, 197, 189, ''),
-    (TG, 100, 297, 'MODE', ('ARP', 'SEQ', 'REC')), (TG, 100, 362, 'DIRECTION', ('ORD', 'FW/BW', 'RND')),
-    (TG, 100, 425, 'OCT / BANK', ('1', '2', '3')),
+    (TG, 121, 297, 'MODE', ('ARP', 'SEQ', 'REC')), (TG, 121, 362, 'DIRECTION', ('ORD', 'FW/BW', 'RND')),
+    (TG, 121, 425, 'OCT / BANK', ('1', '2', '3')),
     (SEL, 217, 357, 'SEQUENCE', ('1', '2', '3', '4')),
     (BT, 120, 515, 'REST'), (BT, 175, 515, 'TIE'), (BT, 230, 515, 'RATCHET')])
 mod('MODULATION', 275, 500, [
