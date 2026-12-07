@@ -75,7 +75,7 @@ enum { MZ_KNOB, MZ_BIP, MZ_CHOICE, MZ_BOOL, MZ_INT };
     X(P_MULTI_TRIG, "multiTrig", "MULTI TRIG", 0, 1, 0, MZ_BOOL, 0) \
     X(P_GLIDE, "glide", "GLIDE", 0, 1, 0, MZ_KNOB, 0) \
     X(P_VOICE_MODE, "voiceMode", "VOICE MODE", 0, 4, 4, MZ_CHOICE, "1 PARA|2 PARA|4 PARA|POLY 4|POLY 8") \
-    X(P_WIDE, "wide", "WIDE VOICES", 0, 1, 0.4f, MZ_KNOB, 0) \
+    X(P_WIDE, "wide", "WIDE VOICES", 0, 1, 0.0f, MZ_KNOB, 0) \
     X(P_SPLIT, "split", "LOW SPLIT", 0, 1, 0, MZ_BOOL, 0) \
     X(P_SPLIT_KEY, "splitKey", "SPLIT KEY", 24, 84, 60, MZ_INT, 0) \
     X(P_SPLIT_OCT, "splitOct", "SPLIT OCTAVE", 0, 2, 1, MZ_CHOICE, "-2|-1|0") \
