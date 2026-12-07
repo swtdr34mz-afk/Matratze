@@ -8,3 +8,4 @@ shots/
 .DS_Store
 design/__pycache__/
 tools/__pycache__/
+tests/render_preset

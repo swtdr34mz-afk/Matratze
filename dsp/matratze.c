@@ -982,7 +982,7 @@ void mz_render(mz_t *m, float *outL, float *outR, int n)
             c.sync[k] = k > 0 && m->p[P_SYNC_ENABLE] > 0.5f && m->p[P_SYNC2 + k - 1] > 0.5f;
         }
         c.vel = m->ps[P_VELOCITY];
-        c.drift = m->ps[P_DRIFT] * 0.12f;
+        c.drift = m->ps[P_DRIFT] * 0.3f;   /* (up to a third of a semitone: the slow beating of detuned analog oscillators) */
         c.cc74Oct = (m->cc74 - 0.5f) * 6.0f;
         c.wide = npoly ? m->ps[P_WIDE] : 0.0f;
         float lfoHz = mz_lfo_hz(m->ps[P_LFO_RATE]), lfo2Hz = mz_lfo2_hz(m->ps[P_LFO2_RATE]);

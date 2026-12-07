@@ -167,8 +167,8 @@ int main(void)
         snprintf(what, sizeof(what), "%s: silent by itself, sounds when played, clean", mz_presets[i].name);
         check(idle < 1e-5f && lv > 0.02f && pk < 0.99f && allFinite(l, N) && allFinite(r, N), what);
         if (strcmp(mz_presets[i].name, "INIT") != 0) {
-            snprintf(what, sizeof(what), "%s: deep and dark (almost nothing above 4 kHz), wide", mz_presets[i].name);
-            check(hf < 0.01f && c < 0.9f, what);
+            snprintf(what, sizeof(what), "%s: as dark as Tom's reference takes (MATR_1/2: 3.3 %% above 4 kHz by this measure), wide", mz_presets[i].name);
+            check(hf < 0.035f && c < 0.9f, what);
         }
         mz_free(m);
     }
