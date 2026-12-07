@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  NAME: ''   # the plugin's name in the release title, when it differs from the repository's
+  NAME: 'MATRATZE'   # the plugin's name in the release title, when it differs from the repository's
 
 jobs:
   release:
