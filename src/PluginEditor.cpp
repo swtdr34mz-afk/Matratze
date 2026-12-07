@@ -1145,7 +1145,7 @@ void Panel::syncHubs()
 void Panel::addSplitter()
 {
     /* a new splitter in a free spot: beside the name on the PERFORMANCE module, then a little off the ones there */
-    static const float spots[][2] = { { 1110.0f, 742.0f }, { 1592.0f, 742.0f } };
+    static const float spots[][2] = { { 1076.0f, 742.0f }, { 1619.0f, 742.0f } };
     float x = 0, y = 0;
     bool found = false;
     for (auto &sp : spots) {
@@ -1155,7 +1155,7 @@ void Panel::addSplitter()
     }
     if (!found) {
         int k = (int)proc.hubs.size() - 2;
-        x = 1110.0f + 24.0f * (float)(k % 8);
+        x = 1076.0f + 24.0f * (float)(k % 8);
         y = 742.0f + 18.0f * (float)(k % 8);
     }
     if (proc.addHub(x, y) >= 0) syncHubs();
