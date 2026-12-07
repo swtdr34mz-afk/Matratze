@@ -20,11 +20,21 @@ int main()
         MzEditor ed(proc);
         bool fills = true;
         if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay()) {
-            float want = juce::jmin((float)d->userArea.getWidth() * 0.9f / W, (float)d->userArea.getHeight() * 0.85f / H);
-            fills = std::abs((float)ed.getWidth() - juce::jlimit(0.35f, 2.5f, want) * W) < 3.0f;
+            float want = juce::jmin(1.0f, (float)d->userArea.getWidth() * 0.7f / W, (float)d->userArea.getHeight() * 0.7f / H);
+            fills = std::abs((float)ed.getWidth() - juce::jmax(0.35f, want) * W) < 3.0f;
         }
-        check(fills, "the very first window: as large as the screen allows (90 % / 85 %)");
+        check(fills, "the very first window: a comfortable size (at most 100 % and 70 % of the screen; FL Studio: not too big)");
     }
+    winsize::remember("MATRATZE", 3.9);
+    {
+        MzProcessor proc;
+        MzEditor ed(proc);
+        bool onScreen = true;
+        if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            onScreen = ed.getWidth() <= d->userArea.getWidth() && ed.getHeight() <= d->userArea.getHeight();
+        check(onScreen, "a saved size larger than the screen: opens no larger than the screen");
+    }
+    winsize::file("MATRATZE").deleteFile();
     juce::MemoryBlock state;
     {
         MzProcessor proc;
@@ -34,6 +44,7 @@ int main()
         int h = proc.addHub(600.0f, 1000.0f);
         proc.addCable(J_LFO_WAVE_OUT, mz_hub_node(h, 0), 1);
         proc.addCable(mz_hub_node(h, 1), J_CUTOFF1_IN, 1);
+        proc.toggleHub(h);   /* switched off: kept so in the project */
         proc.getStateInformation(state);
     }
     {
@@ -42,6 +53,7 @@ int main()
         MzEditor ed(proc);
         check(std::abs(ed.getWidth() - W * 6 / 10) <= 2, "a project loaded: its size (60 %)");
         check(proc.hubs.size() == 1 && proc.cables.size() == 2, "a project loaded: its splitter and cables");
+        check(proc.hubs.size() == 1 && !proc.hubs[0].on, "a project loaded: its splitter still switched off");
         ed.setSize(W * 9 / 10, H * 9 / 10);
     }
     {

@@ -67,6 +67,7 @@ void mz_get_ui(const mz_t *m, mz_ui *ui);
 /* the presets: "id=value ..." and "cable=from>to" (jack ids; a splitter's jack: h<hub>.<0..6>) */
 typedef struct { const char *name, *text; } mz_preset;
 extern const mz_preset mz_presets[];
+const char *mz_preset_folder(int i);   /* the preset menu's folder ("SIGNATURE", or "" for none) */
 extern const int mz_npresets;
 /* params (MZ_NPARAM) start as the defaults; returns the number of cables */
 int mz_preset_parse(const char *text, float *params, mz_cable *cables, int maxCables);

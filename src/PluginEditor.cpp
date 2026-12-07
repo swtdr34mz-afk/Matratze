@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (MATRATZE) */
 #include "PluginEditor.h"
 #include "PatchFolderIO.h"
+#include "Toggle3D.h"
 #include "BinaryData.h"
 #include <cmath>
 
@@ -10,7 +11,7 @@ using juce::Colour;
 namespace art = mz_art;
 
 namespace {
-constexpr float PRINT = 1.1f;   /* the print's size, everywhere (the labels at ~9.5 px in the standard window) */
+constexpr float PRINT = 1.3f;   /* the print's size, everywhere (jack labels ~10 px, knob labels ~11 px in the standard window; Prophet-5 rule) */
 constexpr float HUB_R = 42.0f;  /* a splitter's radius */
 juce::uint32 hashOf(const char *s, float x, float y)
 {
@@ -20,7 +21,19 @@ juce::uint32 hashOf(const char *s, float x, float y)
     h ^= (juce::uint32)(y * 7.0f) * 40503u;
     return h;
 }
+/* how much each control was turned over eight years (the wear it shows) */
+float useOf(const char *id)
+{
+    static const char *const hot[] = { "cutoff", "res1", "res2", "envAmt", "volume", "glide", "mix1", "mix2", "dlyMix", "dlyFeedback", "dlyTime", "lfoRate", "spacing", "wide", "eg2Release", "eg2Attack", "eg1Decay", "pitchAmt" };
+    static const char *const cold[] = { "kbTrack", "pitchAssign", "splitLevel", "att3", "lfo2Rate", "osc4Freq", "mixNoise", "cutoffAmt" };
+    juce::String s(id);
+    for (auto *h : hot) if (s == h) return 0.85f;
+    for (auto *c : cold) if (s == c) return 0.08f;
+    return 0.35f;
+}
 juce::StringArray options(const Element &e) { return juce::StringArray::fromTokens(e.options, "|", ""); }
+/* the splitter's on/off button: a small lit cap between the middle jack and the ring, up and to the right */
+juce::Point<float> hubButtonOffset() { return { HUB_R * 0.48f * 0.5f, -HUB_R * 0.48f * 0.866f }; }
 juce::Point<float> hubJackOffset(int k)
 {
     if (k == 0) return {};
@@ -47,6 +60,38 @@ void textAt(juce::Graphics &g, float x, float y, const juce::String &s, const ju
     ga.draw(g, juce::AffineTransform::scale(sx, 1.0f).translated(x - bb.getWidth() * sx * 0.5f - bb.getX() * sx, y + (asc - desc) * 0.5f - 0.0f));
 }
 float textWidth(const juce::Font &f, const juce::String &s) { return juce::GlyphArrangement::getStringWidth(f, s); }
+/* the room a jack's label has: half the way to the next labelled jack on its row, both sides, so names never touch */
+float jackRoom(const mz_layout::Element &e)
+{
+    float room = 70.0f;
+    for (auto &o : mz_layout::elements) {
+        if (&o == &e || (o.kind != mz_layout::JACK_IN && o.kind != mz_layout::JACK_OUT) || o.label == nullptr || o.label[0] == 0) continue;
+        if (std::abs(o.y - e.y) > 10.0f || std::abs(o.x - e.x) < 1.0f) continue;
+        room = juce::jmin(room, std::abs(o.x - e.x) - 6.0f);
+    }
+    return room;
+}
+/* the room a text centred at x has inside its section (its frame and the dividers), a little air kept */
+float edgeRoom(const mz_layout::Element &e, float x)
+{
+    const auto &sec = mz_layout::sections[e.section];
+    float left = sec.x0, right = sec.x1;
+    for (int k = 0; k < sec.ndivs; k++) {
+        if (sec.divs[k] <= x) left = juce::jmax(left, sec.divs[k]);
+        else right = juce::jmin(right, sec.divs[k]);
+    }
+    return 2.0f * juce::jmin(x - left, right - x) - 10.0f;
+}
+/* the same for a button's name: the room to the next button on its row */
+float buttonRoom(const mz_layout::Element &e, float most)
+{
+    float room = most;
+    for (auto &o : mz_layout::elements) {
+        if ((o.kind != mz_layout::BUTTON && o.kind != mz_layout::BUTTON_PERF) || std::abs(o.y - e.y) > 10.0f || std::abs(o.x - e.x) < 1.0f) continue;
+        room = juce::jmin(room, std::abs(o.x - e.x) - 6.0f);
+    }
+    return room;
+}
 } // namespace
 
 namespace mzp {
@@ -54,6 +99,8 @@ namespace mzp {
 UiResources::UiResources()
 {
     plate = juce::ImageCache::getFromMemory(BinaryData::plate_jpg, BinaryData::plate_jpgSize);
+    logo = juce::ImageCache::getFromMemory(BinaryData::logo_png, BinaryData::logo_pngSize);
+    maker = juce::ImageCache::getFromMemory(BinaryData::swtdr34mz_png, BinaryData::swtdr34mz_pngSize);
 }
 UiResources::~UiResources() { cache.images.clear(); }
 
@@ -101,14 +148,17 @@ public:
     }
     void paint(juce::Graphics &g) override
     {
-        auto c = getLocalBounds().toFloat().getCentre();
+        /* the white dot on the knob's top ring (the top drawn higher than the foot: the knob's height) */
+        const float rr = r * 0.92f;
+        auto c = getLocalBounds().toFloat().getCentre() + mz_art::knobTop(rr, 100u + (juce::uint32)element);
         float a = juce::degreesToRadians(135.0f + 270.0f * juce::jlimit(0.0f, 1.0f, norm(param, value())));
-        float capr = r * (kind == 'c' ? 0.58f : 0.62f);
-        juce::Point<float> dot(c.x + std::cos(a) * capr * 0.82f, c.y + std::sin(a) * capr * 0.82f);
-        float dr = r * (0.075f + 0.01f * dotJitter);
-        g.setColour(Colour(0x40000000));
-        g.fillEllipse(dot.x - dr + 0.3f, dot.y - dr + 0.5f, dr * 2, dr * 2);
-        g.setColour(Colour(236, 236, 230));
+        float capr = rr * (kind == 'c' ? 0.74f : 0.8f);
+        float pr = (capr + rr * 0.93f) * 0.5f;
+        juce::Point<float> dot(c.x + std::cos(a) * pr, c.y + std::sin(a) * pr);
+        float dr = rr * (0.055f + 0.008f * dotJitter);
+        g.setColour(Colour(0x50000000));
+        g.fillEllipse(dot.x - dr + 0.2f, dot.y - dr + 0.35f, dr * 2, dr * 2);
+        g.setColour(Colour(242, 242, 236));
         g.fillEllipse(dot.x - dr, dot.y - dr, dr * 2, dr * 2);
     }
     bool hitTest(int x, int y) override { return getLocalBounds().toFloat().getCentre().getDistanceFrom({ (float)x, (float)y }) < r * 1.12f; }
@@ -168,15 +218,17 @@ public:
         auto c = centre();
         int i = index();
         float a = angs[(size_t)i];
+        /* the pointer: a white line on the black skirt's top, from the small cap out to the rim */
+        const float rr = r * 0.92f;
+        auto tc = c + mz_art::knobTop(rr, 100u + (juce::uint32)element);
         juce::Point<float> u(std::cos(a), std::sin(a));
         juce::Path p;
-        p.startNewSubPath(c + u * r * 0.3f);
-        p.lineTo(c + u * r * 0.95f);
-        g.setColour(Colour(0x50000000));
-        g.strokePath(p, juce::PathStrokeType(r * 0.14f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded),
-                     juce::AffineTransform::translation(0.4f, 0.6f));
-        g.setColour(Colour(228, 228, 222));
-        g.strokePath(p, juce::PathStrokeType(r * 0.13f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        p.startNewSubPath(tc + u * rr * 0.46f);
+        p.lineTo(tc + u * rr * 0.9f);
+        g.setColour(Colour(0x60000000));
+        g.strokePath(p, juce::PathStrokeType(rr * 0.12f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded), juce::AffineTransform::translation(0.3f, 0.5f));
+        g.setColour(Colour(240, 240, 234));
+        g.strokePath(p, juce::PathStrokeType(rr * 0.09f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         if (voices) {
             /* the chosen mode in cyan, and PARA or POLY */
             auto &f = panel.res.fonts;
@@ -246,7 +298,7 @@ public:
             else labelX.push_back(x.x - 42.0f + (float)i * 42.0f);
         }
         float x0 = juce::jmin(labelX.front(), cx) - 16.0f, x1 = juce::jmax(labelX.back(), cx) + 16.0f;
-        setBounds(juce::Rectangle<float>(x0, cy - 26.0f, x1 - x0, 50.0f).getSmallestIntegerContainer());
+        setBounds(juce::Rectangle<float>(x0, cy - 30.0f, x1 - x0, 58.0f).getSmallestIntegerContainer());
         variant = hashOf(x.id, x.x, x.y);
     }
     int index() const
@@ -261,10 +313,19 @@ public:
     void paint(juce::Graphics &g) override
     {
         int n = opts.size(), i = index();
-        float t = n > 1 ? (float)i / (float)(n - 1) * 2.0f - 1.0f : 0.0f;
-        juce::Point<float> tilt(t * 0.78f, -0.6f + std::abs(t) * 0.12f);
+        /* the traced chrome toggle of SOLARIUM-23A / HEXENKESSEL (Toggle3D.cpp), thrown toward its position's name */
         juce::Point<float> c(cx - (float)getX(), cy - (float)getY());
-        art::toggleBat(g, c, tilt, 20.0f, variant);
+        const float u = 1.55f;   /* (panel units a toggle unit: as large as on SOLARIUM-23A) */
+        float d = density(g);
+        float sc = u * d;
+        int q = juce::jmax(1, (int)std::lround(sc * 256.0f));
+        int var = (int)(variant % 3u);
+        auto &img = panel.res.cache.get("tg" + juce::String(q) + "_" + juce::String(i) + "_" + juce::String(n) + "_" + juce::String(var),
+                                        [&] { return tg::renderToggle((float)q / 256.0f, i, n, var, mz_art::PANEL, true); });
+        juce::Graphics::ScopedSaveState st(g);
+        g.setOpacity(1.0f);
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+        g.drawImage(img, juce::Rectangle<float>(c.x - 20.0f * u, c.y - 22.0f * u, 40.0f * u, 54.0f * u));
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -418,22 +479,44 @@ public:
     float capY() const { const auto &x = el(); return x.y + 115.0f - 230.0f * juce::jlimit(0.0f, 1.0f, value()) - (float)getY(); }
     void paint(juce::Graphics &g) override
     {
-        float cx = el().x - (float)getX(), fy = capY();
+        /* a fader cap after eight years: not quite square on its stem (a little to one side, turned a hair), its top
+         * edge rubbed bright where the fingers push it, the line's paint worn thin in the middle, a nick in a corner */
+        juce::Random rnd((juce::int64)hashOf(el().id, el().x, el().y));
+        const float off = (rnd.nextFloat() - 0.5f) * 2.4f, rot = (rnd.nextFloat() - 0.5f) * 0.035f, use = useOf(el().id);
+        float cx = el().x - (float)getX() + off, fy = capY();
         const float cw = 22.0f, ch = 30.0f;
+        juce::Graphics::ScopedSaveState st(g);
+        g.addTransform(juce::AffineTransform::rotation(rot, cx, fy));
         g.setColour(Colour(0x6e000000));
-        g.fillRect(cx - cw + 4.0f, fy - ch / 2 + 6.0f, cw * 2 + 2.0f, ch + 2.0f);
-        juce::ColourGradient body(Colour(48, 48, 52), cx, fy - ch / 2, Colour(16, 16, 18), cx, fy + ch / 2, false);
+        g.fillRoundedRectangle(cx - cw + 4.0f, fy - ch / 2 + 6.0f, cw * 2 + 2.0f, ch + 2.0f, 3.0f);
+        g.setColour(Colour(0x40000000));
+        g.fillRoundedRectangle(cx - cw + 7.0f, fy - ch / 2 + 10.0f, cw * 2 + 4.0f, ch + 4.0f, 5.0f);
+        juce::ColourGradient body(Colour(48, 48, 52), cx, fy - ch / 2, Colour(14, 14, 16), cx, fy + ch / 2, false);
+        body.addColour(0.12, Colour(36, 36, 39));
         g.setGradientFill(body);
-        g.fillRoundedRectangle(cx - cw, fy - ch / 2, cw * 2, ch, 1.5f);
-        g.setColour(Colour(70, 70, 74));
-        g.fillRect(cx - cw, fy - ch / 2, cw * 2, 4.0f);
+        g.fillRoundedRectangle(cx - cw, fy - ch / 2, cw * 2, ch, 1.8f);
+        /* its top face: a little brighter where rubbed (more on the used ones), grime in the corners */
+        juce::ColourGradient topf(Colour(78, 78, 82).brighter(0.35f * use), cx - cw * 0.2f, fy - ch / 2, Colour(52, 52, 56), cx + cw, fy - ch / 2 + 4.0f, false);
+        g.setGradientFill(topf);
+        g.fillRect(cx - cw + 0.8f, fy - ch / 2, cw * 2 - 1.6f, 4.2f);
+        g.setColour(Colour(0x30ffffff).withMultipliedAlpha(0.5f + use));
+        g.drawLine(cx - cw + 2.0f, fy - ch / 2 + 0.6f, cx + cw - 2.0f, fy - ch / 2 + 0.6f, 0.7f);
         g.setColour(Colour(60, 60, 64));
-        g.drawRoundedRectangle(cx - cw, fy - ch / 2, cw * 2, ch, 1.5f, 0.8f);
-        g.setColour(Colour(225, 225, 225));
-        g.fillRect(cx - cw + 3.0f, fy - 0.75f, cw * 2 - 6.0f, 1.5f);
-        /* a cap's worn corner */
-        g.setColour(Colour(0x22ffffff));
-        g.fillRect(cx + cw - 5.0f, fy + ch / 2 - 3.0f, 4.0f, 2.0f);
+        g.drawRoundedRectangle(cx - cw, fy - ch / 2, cw * 2, ch, 1.8f, 0.8f);
+        /* the line: its paint worn where the finger lands */
+        for (int k = 0; k < 12; k++) {
+            float x0 = cx - cw + 3.0f + (cw * 2 - 6.0f) * (float)k / 12.0f, x1 = x0 + (cw * 2 - 6.0f) / 12.0f;
+            float mid = 1.0f - std::abs(((x0 + x1) * 0.5f - cx) / cw);
+            float a = 1.0f - use * 0.55f * mid * (0.6f + 0.4f * rnd.nextFloat());
+            g.setColour(Colour(232, 232, 226).withAlpha(a));
+            g.fillRect(x0, fy - 0.75f, x1 - x0 + 0.1f, 1.5f);
+        }
+        /* a nick in one corner, dust in the grooves along its sides */
+        float nx = rnd.nextBool() ? cx + cw - 4.0f : cx - cw + 1.0f;
+        g.setColour(Colour(0x40ffffff));
+        g.fillRect(nx, fy + ch / 2 - 3.0f, 3.0f, 1.6f);
+        g.setColour(Colour(0x22c8c4b8).withMultipliedAlpha(1.0f - use * 0.6f));
+        g.drawLine(cx - cw + 0.6f, fy - ch / 2 + 5.0f, cx - cw + 0.6f, fy + ch / 2 - 2.0f, 0.8f);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -478,14 +561,33 @@ public:
         float v = pitch ? pos() : pos() * 2.0f - 1.0f;
         float shift = v * 26.0f;
         const float ww = 14.0f;
+        /* eight years of use (7.12.): the white plastic a little yellowed, every rib slightly different, grime in
+         * the grooves (more towards the ends, where the thumb doesn't reach), the middle rubbed smooth and glossy */
+        const float base = std::floor((shift + 1000.0f) / 5.0f);
         for (float yy = wt + 6.0f - 10.0f + std::fmod(shift + 1000.0f, 5.0f); yy < wb; yy += 5.0f) {
             float cy = (yy - (wt + wb) / 2) / ((wb - wt) / 2);
-            float lv = 235.0f - 90.0f * std::pow(std::abs(cy), 1.5f);
-            g.setColour(Colour::fromRGB((juce::uint8)lv, (juce::uint8)lv, (juce::uint8)(lv - 4)));
+            int rib = (int)(base - std::floor((yy - wt) / 5.0f));
+            juce::Random rr((juce::int64)(rib * 7919 + (pitch ? 13 : 29)));
+            float var = (rr.nextFloat() - 0.5f) * 12.0f;
+            float lv = 228.0f - 88.0f * std::pow(std::abs(cy), 1.5f) + var;
+            float rub = std::exp(-cy * cy / 0.12f) * 10.0f;
+            g.setColour(Colour::fromRGB((juce::uint8)juce::jlimit(0.0f, 255.0f, lv + rub), (juce::uint8)juce::jlimit(0.0f, 255.0f, lv - 2.0f + rub),
+                                        (juce::uint8)juce::jlimit(0.0f, 255.0f, lv - 14.0f + rub * 0.6f)));
             g.fillRect(wx - ww, yy, ww * 2, 3.0f);
-            g.setColour(Colour::fromRGB((juce::uint8)(lv - 70), (juce::uint8)(lv - 70), (juce::uint8)(lv - 72)));
+            float dirt = 0.35f + 0.65f * std::pow(std::abs(cy), 1.2f);
+            float dv = (lv - 70.0f) * (1.0f - 0.35f * dirt);
+            g.setColour(Colour::fromRGB((juce::uint8)juce::jlimit(0.0f, 255.0f, dv), (juce::uint8)juce::jlimit(0.0f, 255.0f, dv - 3.0f), (juce::uint8)juce::jlimit(0.0f, 255.0f, dv - 9.0f)));
             g.fillRect(wx - ww, yy + 3.0f, ww * 2, 1.0f);
+            if (rr.nextFloat() < 0.25f) {   /* a fleck of dirt caught in the groove */
+                g.setColour(Colour(0x5a1c1a16));
+                g.fillRect(wx - ww + rr.nextFloat() * (ww * 2 - 3.0f), yy + 2.6f, 1.5f + rr.nextFloat() * 2.0f, 1.2f);
+            }
         }
+        /* a soft sheen down the rubbed middle */
+        juce::ColourGradient gloss(Colour(0x00ffffff), wx - ww, 0, Colour(0x00ffffff), wx + ww, 0, false);
+        gloss.addColour(0.35, Colour(0x1cffffff));
+        g.setGradientFill(gloss);
+        g.fillRect(wx - ww, (wt + wb) / 2 - (wb - wt) * 0.18f, ww * 2, (wb - wt) * 0.36f);
         /* the marker groove, where the wheel stands */
         float my = (wt + wb) / 2 - v * (wb - wt) * 0.38f;
         g.setColour(Colour(0xcc101012));
@@ -675,11 +777,17 @@ public:
         auto &cache = panel.res.cache;
         g.setColour(Colour(0x50000000));
         g.fillEllipse(juce::Rectangle<float>(HUB_R * 2.0f, HUB_R * 2.0f).withCentre(c + juce::Point<float>(5.0f, 8.0f)));
-        art::drawCentred(g, cache.get("hub" + juce::String(std::lround(HUB_R * d)), [&] { return art::hub(HUB_R * d, d); }), c.x, c.y, d);
+        const float dim = (hub() == nullptr || hub()->on) ? 1.0f : 0.5f;   /* switched off, the rosette goes dim */
+        art::drawCentred(g, cache.get("hub" + juce::String(std::lround(HUB_R * d)), [&] { return art::hub(HUB_R * d, d); }), c.x, c.y, d, dim);
         for (int k = 0; k < MZ_HUBJACKS; k++) {
             auto p = c + hubJackOffset(k);
-            art::drawCentred(g, cache.get("hjack" + juce::String(std::lround(8.5f * d)) + "_" + juce::String(k), [&] { return art::jack(8.5f * d, 700u + (juce::uint32)k); }), p.x, p.y, d);
+            art::drawCentred(g, cache.get("hjack" + juce::String(std::lround(8.5f * d)) + "_" + juce::String(k), [&] { return art::jack(8.5f * d, 700u + (juce::uint32)k); }), p.x, p.y, d, dim);
         }
+        /* its on/off button */
+        bool on = hub() == nullptr || hub()->on;
+        auto bp = c + hubButtonOffset();
+        if (on) art::drawCentred(g, cache.get("glow" + juce::String(std::lround(5.0f * d)), [&] { return art::glow(5.0f * d, 0.45f); }), bp.x, bp.y, d);
+        art::drawCentred(g, cache.get(juce::String(on ? "hbon" : "hboff") + juce::String(std::lround(4.2f * d)), [&] { return art::led(4.2f * d, on); }), bp.x, bp.y, d);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -695,6 +803,12 @@ public:
                     juce::MessageManager::callAsync([sp] { if (sp) sp->panel.syncHubs(); });
                 }
             });
+            return;
+        }
+        if (e.position.getDistanceFrom(centre() + hubButtonOffset()) < 7.0f) {   /* the on/off button */
+            panel.proc.toggleHub(id);
+            ++panel.proc.patchVersion;
+            repaint();
             return;
         }
         int k = jackAt(e.position);
@@ -737,12 +851,12 @@ public:
         bool shown = panel.proc.cablesShown.load();
         for (auto &k : panel.proc.cables) {
             auto a = panel.nodePos(k.a), b = panel.nodePos(k.b);
-            float sag = juce::jlimit(8.0f, 60.0f, a.getDistanceFrom(b) * 0.12f);
+            float sag = juce::jlimit(12.0f, 120.0f, 10.0f + a.getDistanceFrom(b) * 0.15f);   /* long cables hang, not too far (7.12.) */
             art::cable(g, a, b, art::cableColour(k.colour), sag, shown);
         }
         if (panel.dragFrom >= 0) {
             auto a = panel.nodePos(panel.dragFrom), b = panel.dragAt;
-            art::cable(g, a, b, art::cableColour(panel.dragColour), juce::jlimit(8.0f, 60.0f, a.getDistanceFrom(b) * 0.12f), true);
+            art::cable(g, a, b, art::cableColour(panel.dragColour), juce::jlimit(10.0f, 70.0f, a.getDistanceFrom(b) * 0.18f), true);
         }
     }
     Panel &panel;
@@ -852,8 +966,15 @@ public:
     void presetMenu()
     {
         auto &pr = panel.proc;
-        juce::PopupMenu m, user;
-        for (int i = 0; i < mz_npresets; i++) m.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + mz_presets[i].name, true, pr.currentPatch() == i);
+        juce::PopupMenu m, user, sig;
+        /* SIGNATURE first (a folder of its own), then the rest (INIT) */
+        for (int i = 0; i < mz_npresets; i++)
+            if (juce::String(mz_preset_folder(i)) == "SIGNATURE")
+                sig.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + mz_presets[i].name, true, pr.currentPatch() == i);
+        m.addSubMenu("SIGNATURE", sig, true, nullptr, pr.currentPatch() < mz_npresets && juce::String(mz_preset_folder(pr.currentPatch())) == "SIGNATURE");
+        for (int i = 0; i < mz_npresets; i++)
+            if (juce::String(mz_preset_folder(i)).isEmpty())
+                m.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + mz_presets[i].name, true, pr.currentPatch() == i);
         for (int i = mz_npresets; i < pr.numPatches(); i++) user.addItem(i + 1, pr.getProgramName(i), true, pr.currentPatch() == i);
         if (pr.numPatches() > mz_npresets) m.addSubMenu("Your presets", user);
         juce::Component::SafePointer<Header> sp(this);
@@ -925,7 +1046,7 @@ public:
                        .replace("PULSE WIDTH AMT", "PW AMT").replace("PITCH MOD ASSIGN", "PITCH ASSIGN").replace("PARAPHONIC UNISON", "PARA UNISON");
             g.setColour(art::TXT);
             g.setFont(f.labelFont(8.6f * PRINT));
-            g.drawFittedText(name, juce::Rectangle<int>(0, 0, getWidth(), 26), juce::Justification::centred, 2, 0.75f);
+            g.drawFittedText(name, juce::Rectangle<int>(3, 0, getWidth() - 6, 26), juce::Justification::centred, 2, 0.85f);   /* a gap to the next fader's name */
             auto slot = juce::Rectangle<float>(b.getCentreX() - 3.0f, 32.0f, 6.0f, b.getHeight() - 66.0f);
             g.setColour(Colour(8, 8, 9));
             g.fillRoundedRectangle(slot, 2.0f);
@@ -1032,9 +1153,15 @@ public:
             g.drawRoundedRectangle(f.second, 3.0f, 1.2f);
             textAt(g, f.second.getCentreX(), f.second.getY() + 12.0f, f.first, res.fonts.headingFont(11.5f * PRINT), art::TXT);
         }
-        textAt(g, b.getRight() - 300.0f, b.getBottom() - 70.0f, "STUDIO VIEW: every control as a fader.", res.fonts.labelFont(10.0f * PRINT), Colour(150, 152, 156));
-        textAt(g, b.getRight() - 300.0f, b.getBottom() - 52.0f, "The cables stay as they are; back to the panel to patch.", res.fonts.labelFont(10.0f * PRINT), Colour(150, 152, 156));
-        textAt(g, b.getRight() - 300.0f, b.getBottom() - 34.0f, "Right-click a fader: MIDI learn. Double-click: its default.", res.fonts.labelFont(10.0f * PRINT), Colour(150, 152, 156));
+        /* the hints: in the free space right of the last row's sections, never over a fader */
+        float left = b.getX();
+        for (auto &f : frames)
+            if (f.second.getBottom() > b.getBottom() - 120.0f) left = juce::jmax(left, f.second.getRight());
+        float hx = (left + b.getRight()) * 0.5f, hw = b.getRight() - left - 24.0f;
+        auto hf = res.fonts.labelFont(10.0f * PRINT);
+        const char *hints[3] = { "STUDIO VIEW: every control as a fader.", "The cables stay as they are; back to the panel to patch.",
+                                 "Right-click a fader: MIDI learn. Double-click: its default." };
+        for (int k = 0; k < 3; k++) textAt(g, hx, b.getBottom() - 70.0f + 18.0f * (float)k, hints[k], hf, Colour(150, 152, 156), hw);
     }
     void poll()
     {
@@ -1135,8 +1262,8 @@ void Panel::syncHubs()
 
 void Panel::addSplitter()
 {
-    /* a new splitter in a free spot: beside the name on the PERFORMANCE module, then a little off the ones there */
-    static const float spots[][2] = { { 1110.0f, 742.0f }, { 1592.0f, 742.0f } };
+    /* a new splitter in a free spot: left of the name on the PERFORMANCE module, then right of it (clear of the logo and the frame), then a little off the ones there */
+    static const float spots[][2] = { { 980.0f, 689.0f }, { 1496.0f, 689.0f } };
     float x = 0, y = 0;
     bool found = false;
     for (auto &sp : spots) {
@@ -1146,8 +1273,8 @@ void Panel::addSplitter()
     }
     if (!found) {
         int k = (int)proc.hubs.size() - 2;
-        x = 1110.0f + 24.0f * (float)(k % 8);
-        y = 742.0f + 18.0f * (float)(k % 8);
+        x = 967.0f + 24.0f * (float)(k % 8);
+        y = 689.0f + 18.0f * (float)(k % 8);
     }
     if (proc.addHub(x, y) >= 0) syncHubs();
 }
@@ -1320,7 +1447,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
     using namespace art;
     auto &fonts = res.fonts;
     auto &cache = res.cache;
-    auto fL = fonts.labelFont(8.6f * PRINT), fS = fonts.labelFont(7.6f * PRINT), fo = fonts.labelFont(7.8f * PRINT);
+    auto fL = fonts.labelFont(10.0f * PRINT), fS = fonts.labelFont(9.3f * PRINT), fo = fonts.labelFont(8.6f * PRINT);
     juce::uint32 seed = 100u + (juce::uint32)index;
     auto ds = juce::String(std::lround(d * 100.0f));
     auto ticks = [&](float x, float y, float r, int n) {
@@ -1338,20 +1465,20 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         juce::String lab(e.label);
         if (lab.isNotEmpty()) {
             if (e.kind == JACK_OUT) {
-                float tw = textWidth(fS, lab);
+                float room = juce::jmin(jackRoom(e), edgeRoom(e, e.x)), tw0 = textWidth(fS, lab), tw = juce::jmin(tw0, juce::jmax(room - 4.8f, tw0 * 0.78f));
                 auto box = juce::Rectangle<float>(tw + 4.8f, fS.getAscent() * 0.72f + 4.8f).withCentre({ e.x, e.y + 18.0f });
                 g.setColour(Colour(210, 212, 214));
                 g.fillRect(box);
-                textAt(g, e.x, e.y + 18.0f, lab, fS, DARK);
+                textAt(g, e.x, e.y + 18.0f, lab, fS, DARK, room - 4.8f);
             } else
-                textAt(g, e.x, e.y + 18.0f, lab, fS, TXT, 56.0f);
+                textAt(g, e.x, e.y + 18.0f, lab, fS, TXT, juce::jmin(jackRoom(e), edgeRoom(e, e.x)));
         }
         break;
     }
     case KNOB: case KNOB_BIP: case KNOB_CUT: {
         float r = e.size;
         char k = e.kind == KNOB_CUT ? 'c' : 'k';
-        drawCentred(g, cache.get("knob" + ds + "_" + juce::String(seed) + k, [&] { return knob(r * d, k, seed); }), e.x, e.y, d);
+        drawCentred(g, cache.get("knob" + ds + "_" + juce::String(seed) + k, [&] { return knob(r * 0.92f * d, k, seed, useOf(e.id)); }), e.x, e.y - knobLift(r * 0.92f) * 0.5f, d);
         ticks(e.x, e.y, r, e.kind == KNOB_CUT ? 31 : 11);
         if (e.kind == KNOB_BIP) {
             float rr = r * 1.55f;
@@ -1359,13 +1486,13 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
             arc.addCentredArc(e.x, e.y, rr, rr, 0.0f, juce::degreesToRadians(305.0f), juce::degreesToRadians(415.0f), true);
             g.setColour(LINE);
             g.strokePath(arc, juce::PathStrokeType(1.0f));
-            auto f7 = fonts.labelFont(7.5f * PRINT);
+            auto f7 = fonts.labelFont(8.6f * PRINT);
             textAt(g, e.x, e.y - rr - 7.0f, "0", f7, TXT);
             textAt(g, e.x - rr * 0.95f, e.y - rr * 0.55f, "-", f7, TXT);
             textAt(g, e.x + rr * 0.95f, e.y - rr * 0.55f, "+", f7, TXT);
         }
         if (e.kind == KNOB_CUT) {
-            auto fsm = fonts.labelFont(7.8f * PRINT);
+            auto fsm = fonts.labelFont(8.6f * PRINT);
             const std::pair<const char *, float> hz[4] = { { "20Hz", 150.0f }, { "200Hz", 215.0f }, { "2kHz", 325.0f }, { "20kHz", 30.0f } };
             for (auto &h : hz) {
                 float a = juce::degreesToRadians(h.second);
@@ -1381,11 +1508,11 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
     }
     case SELECTOR: case SELECTOR_VOICES: {
         float r = e.size;
-        drawCentred(g, cache.get("sel" + ds + "_" + juce::String(seed), [&] { return knob(r * d, 's', seed); }), e.x, e.y, d);
+        drawCentred(g, cache.get("sel" + ds + "_" + juce::String(seed), [&] { return knob(r * 0.92f * d, 's', seed, useOf(e.id)); }), e.x, e.y - knobLift(r * 0.92f) * 0.5f, d);
         auto opts = options(e);
         int n = opts.size();
         float span = n == 4 ? 100.0f : 150.0f;
-        auto fopt = fonts.labelFont((e.kind == SELECTOR_VOICES ? 8.4f : 8.2f) * PRINT);
+        auto fopt = fonts.labelFont((e.kind == SELECTOR_VOICES ? 8.4f : 8.8f) * PRINT);
         for (int i = 0; i < n; i++) {
             float a = juce::degreesToRadians(-90.0f - span / 2 + span * (float)i / (float)(n - 1));
             float rad = e.kind == SELECTOR_VOICES ? 1.9f : 1.85f;
@@ -1402,22 +1529,36 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
             textAt(g, e.x + 50.0f, e.y - 22.0f, "POLY", fS, TXT);
             textAt(g, e.x, e.y + 38.0f, e.label, fL, TXT);
         } else
-            textAt(g, e.x, e.y + r + 18.0f, e.label, fL, TXT, 100.0f);
+            textAt(g, e.x, e.y + r + 18.0f, e.label, fL, TXT, juce::jmin(100.0f, edgeRoom(e, e.x)));
         break;
     }
     case TOGGLE: case TOGGLE_H: case TOGGLE_OCT: {
-        toggleMount(g, { e.x, e.y }, 8.5f, seed);
         auto opts = options(e);
         if (e.kind == TOGGLE_OCT) {
-            auto f8 = fonts.labelFont(8.2f * PRINT);
+            auto f8 = fonts.labelFont(8.8f * PRINT);
             for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 36.0f + (float)i * 36.0f, e.y + 20.0f, opts[i], f8, TXT);
             textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT);
         } else if (e.kind == TOGGLE && e.flags == 0) {
-            for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 6.0f + (float)i * 27.0f, e.y + 27.0f, opts[i], fo, TXT);
-            textAt(g, e.x + 21.0f, e.y + 40.0f, e.label, fL, TXT);
+            for (int i = 0; i < opts.size(); i++) {   /* the three positions centred under the switch */
+                float ox = e.x - 30.0f + (float)i * 30.0f;
+                textAt(g, ox, e.y + 27.0f, opts[i], fo, TXT, juce::jmin(26.0f, edgeRoom(e, ox)));
+            }
+            textAt(g, e.x, e.y + 40.0f, e.label, fL, TXT, edgeRoom(e, e.x));
         } else {
-            for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 42.0f + (float)i * 42.0f, e.y + 21.0f, opts[i], fo, TXT);
-            textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT, 120.0f);
+            /* the outer positions come in where the section is narrow (OUTPUT), so no word touches a frame */
+            const auto &sec = sections[e.section];
+            float widest = 0.0f;
+            for (auto &o : opts) widest = juce::jmax(widest, textWidth(fo, o));
+            float sp = juce::jmin(juce::jlimit(42.0f, 50.0f, widest + 8.0f), juce::jmin(e.x - sec.x0, sec.x1 - e.x) - 23.0f);
+            for (int i = 0; i < opts.size(); i++) {
+                float ox = e.x - sp + (float)i * sp, room = juce::jmin(sp - 5.0f, edgeRoom(e, ox));
+                if (textWidth(fo, opts[i]) * 0.8f > room && opts[i].containsChar(' ')) {   /* too long for its place: two lines */
+                    textAt(g, ox, e.y + 16.0f, opts[i].upToFirstOccurrenceOf(" ", false, false), fo, TXT, room);
+                    textAt(g, ox, e.y + 27.0f, opts[i].fromFirstOccurrenceOf(" ", false, false), fo, TXT, room);
+                } else
+                    textAt(g, ox, e.y + 21.0f, opts[i], fo, TXT, room);
+            }
+            textAt(g, e.x, e.y + 39.0f, e.label, fL, TXT, 120.0f);
         }
         break;
     }
@@ -1426,23 +1567,22 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         g.setColour(Colour(206, 208, 210));
         g.fillRect(juce::Rectangle<float>(bw, bw).withCentre({ e.x, e.y }));
         textAt(g, e.x, e.y - bw / 2 + 13.0f, e.label, fonts.headingFont(9.2f * PRINT), DARK);
-        auto f7 = fonts.labelFont(7.6f * PRINT);
+        auto f7 = fonts.labelFont(8.6f * PRINT);
         auto opts = options(e);
         for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 14.0f + (float)i * 14.0f, e.y + 18.0f, opts[i], f7, DARK);
         textAt(g, e.x, e.y + 31.0f, "VOICE MODE", fL, DARK);
-        toggleMount(g, { e.x, e.y + 4.0f }, 8.5f, seed);
         break;
     }
     case BUTTON: case BUTTON_PERF: {
         float w = e.size;
         drawCentred(g, cache.get("btn0_" + ds + "_" + juce::String(seed % 7) + "_" + juce::String(w), [&] { return button(w * d, false, seed % 7); }), e.x, e.y, d);
         if (e.kind == BUTTON_PERF) {
-            textAt(g, e.x, e.y + 32.0f, e.label, fL, TXT);
-            textAt(g, e.x, e.y - 30.0f, e.options, fS, TXT);
+            textAt(g, e.x, e.y + 32.0f, e.label, fL, TXT, buttonRoom(e, 96.0f));
+            textAt(g, e.x, e.y - 30.0f, e.options, fS, TXT, buttonRoom(e, 96.0f));
         } else if (juce::String(e.id) == "split")
             textAt(g, e.x, e.y + 30.0f, e.label, fL, TXT);
         else
-            textAt(g, e.x, e.y + w / 2 + 14.0f, e.label, fL, TXT, 96.0f);
+            textAt(g, e.x, e.y + w / 2 + 14.0f, e.label, fL, TXT, buttonRoom(e, 96.0f));
         break;
     }
     case LED: {
@@ -1510,25 +1650,13 @@ void Panel::paintPerformanceStatic(juce::Graphics &g, float d)
     const auto &s = sections[std::size(sections) - 1];
     float x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, cx = (x0 + x1) / 2;
     auto &fonts = res.fonts;
-    /* MATRATZE in outline, the line under it */
-    {
-        juce::GlyphArrangement ga;
-        auto lf = fonts.logoFont(58.0f);
-        ga.addLineOfText(lf, "MATRATZE", 0.0f, 0.0f);
-        auto bb = ga.getBoundingBox(0, -1, true);
-        juce::Path p;
-        ga.createPath(p);
-        p.applyTransform(juce::AffineTransform::translation(cx - bb.getCentreX(), y0 + 62.0f - bb.getCentreY()));
-        /* (the font's letters overlap inside: stroked twice as wide, then filled over - only the outline stays) */
-        g.setColour(LINE);
-        g.strokePath(p, juce::PathStrokeType(3.0f, juce::PathStrokeType::mitered));
-        g.setColour(PANEL);
-        g.fillPath(p);
-    }
+    /* the logo (tools/make_logo.py: ink outlines off register, coloured linework, hair) */
+    g.setOpacity(1.0f);
+    g.drawImage(res.logo, juce::Rectangle<float>(cx - 230.0f, y0 + 4.0f, 460.0f, 104.0f), juce::RectanglePlacement::stretchToFit);
     textAt(g, cx, y0 + 112.0f, "SEMI-MODULAR PARA / POLY SYNTHESIZER", fonts.subFont(13.0f), TXT);
     g.setColour(LINE.withAlpha(0.78f));
     g.drawLine(x0 + 20.0f, y0 + 132.0f, x1 - 20.0f, y0 + 132.0f, 1.0f);
-    auto fL = fonts.labelFont(8.6f * PRINT);
+    auto fL = fonts.labelFont(10.0f * PRINT);
     auto sub = [&](float xa, float ya, float xb, float yb, const char *title) {
         g.setColour(LINE.withAlpha(0.78f));
         g.drawRoundedRectangle(xa, ya, xb - xa, yb - ya, 3.0f, 1.0f);
@@ -1539,10 +1667,13 @@ void Panel::paintPerformanceStatic(juce::Graphics &g, float d)
     };
     sub(x0 + 22.0f, y0 + 262.0f, x0 + 405.0f, y0 + 372.0f, "VOICES");
     sub(x0 + 22.0f, y0 + 392.0f, x0 + 405.0f, y0 + 488.0f, "LOW SPLIT");
-    /* the maker */
-    g.setColour(TXT);
-    g.setFont(fonts.subFont(20.0f));
-    g.drawText("SWTDR34MZ", juce::Rectangle<float>(x0 + 22.0f, y1 - 34.0f, 200.0f, 28.0f), juce::Justification::centredLeft);
+    /* the maker: the SWTDR34MZ logo, printed like the rest (a little off-white, not glowing) */
+    {
+        float lw = 170.0f, lh = lw * (float)res.maker.getHeight() / (float)juce::jmax(1, res.maker.getWidth());
+        g.setOpacity(0.92f);
+        g.drawImage(res.maker, juce::Rectangle<float>(x0 + 22.0f, y1 - 20.0f - lh * 0.5f, lw, lh), juce::RectanglePlacement::stretchToFit);
+        g.setOpacity(1.0f);
+    }
 }
 
 } // namespace mzp
@@ -1550,15 +1681,20 @@ void Panel::paintPerformanceStatic(juce::Graphics &g, float d)
 /* ---------------------------------------------------------------------------------------------- the editor --- */
 MzEditor::MzEditor(MzProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p, *resources)
 {
-    /* the size: the project's; in a new instance the last one used; the very first time as large as the screen allows */
+    /* the size: the project's; in a new instance the last one used; the very first time a comfortable size (at most
+     * the standard size and 70 % of the screen: hosts such as FL Studio add their own frame round it). Never larger than
+     * the screen, whatever was saved. */
     float s = proc.uiScale.load();
     if (s <= 0.0f) s = (float)winsize::last("MATRATZE", -1.0);
+    float fit = 2.5f;
+    if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+        fit = juce::jmin((float)d->userArea.getWidth() * 0.92f / mzp::Panel::W, (float)d->userArea.getHeight() * 0.85f / mzp::Panel::H);
     if (s <= 0.0f) {
         s = 0.8f;
         if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
-            s = juce::jmin((float)d->userArea.getWidth() * 0.9f / mzp::Panel::W, (float)d->userArea.getHeight() * 0.85f / mzp::Panel::H);
+            s = juce::jmin(1.0f, (float)d->userArea.getWidth() * 0.7f / mzp::Panel::W, (float)d->userArea.getHeight() * 0.7f / mzp::Panel::H);
     }
-    s = juce::jlimit(0.35f, 2.5f, s);
+    s = juce::jlimit(0.35f, juce::jmax(0.35f, fit), s);
     proc.uiScale.store(s);
     addAndMakeVisible(panel);
     setResizable(true, true);

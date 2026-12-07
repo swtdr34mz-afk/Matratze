@@ -182,7 +182,14 @@ void MzProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
 void MzProcessor::patchChanged()
 {
     std::vector<mz_cable> c;
-    for (auto &k : cables) c.push_back({ (short)k.a, (short)k.b });
+    auto offHub = [this](int n) {   /* a node on a splitter that is switched off: its cables carry nothing */
+        if (n < MZ_NJACK) return false;
+        int id = (n - MZ_NJACK) / MZ_HUBJACKS;
+        for (auto &h : hubs) if (h.id == id) return !h.on;
+        return false;
+    };
+    for (auto &k : cables)
+        if (!offHub(k.a) && !offHub(k.b)) c.push_back({ (short)k.a, (short)k.b });
     mz_patch p;
     mz_patch_build(&p, c.data(), (int)c.size());
     {
@@ -214,7 +221,7 @@ int MzProcessor::addHub(float x, float y)
         bool used = false;
         for (auto &h : hubs) used |= h.id == id;
         if (!used) {
-            hubs.push_back({ id, x, y });
+            hubs.push_back({ id, x, y, true });
             ++patchVersion;
             return id;
         }
@@ -229,6 +236,12 @@ void MzProcessor::removeHub(int id)
         auto in = [id](int n) { return n >= MZ_NJACK && (n - MZ_NJACK) / MZ_HUBJACKS == id; };
         return in(k.a) || in(k.b);
     }), cables.end());
+    patchChanged();
+}
+
+void MzProcessor::toggleHub(int id)
+{
+    for (auto &h : hubs) if (h.id == id) h.on = !h.on;
     patchChanged();
 }
 
@@ -346,6 +359,7 @@ std::unique_ptr<juce::XmlElement> MzProcessor::stateXml()
         e->setAttribute("id", h.id);
         e->setAttribute("x", (double)h.x);
         e->setAttribute("y", (double)h.y);
+        e->setAttribute("on", h.on);
     }
     auto *sq = xml->createNewChildElement("SEQUENCES");
     {
@@ -385,7 +399,7 @@ void MzProcessor::applyStateXml(const juce::XmlElement &xml, bool withView)
     if (patch) {
         for (auto *e : patch->getChildWithTagNameIterator("SPLITTER")) {
             int id = e->getIntAttribute("id", -1);
-            if (id >= 0 && id < MZ_MAXHUB) hubs.push_back({ id, (float)e->getDoubleAttribute("x"), (float)e->getDoubleAttribute("y") });
+            if (id >= 0 && id < MZ_MAXHUB) hubs.push_back({ id, (float)e->getDoubleAttribute("x"), (float)e->getDoubleAttribute("y"), e->getBoolAttribute("on", true) });
         }
         for (auto *e : patch->getChildWithTagNameIterator("CABLE")) {
             int a = e->getIntAttribute("a", -1), b = e->getIntAttribute("b", -1);

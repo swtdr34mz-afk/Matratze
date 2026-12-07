@@ -25,15 +25,15 @@ def mod(name, x0, x1, els, divs=()):
     MODS.append(dict(name=name, x0=x0, x1=x1, els=els, divs=divs))
 
 mod('ARP/SEQ', 75, 270, [
-    (J, 105, 92, 'RATE / DIV IN'), (JO, 235, 92, 'CV OUT'), (JO, 147, 142, 'VEL OUT'), (JO, 197, 142, 'GATE OUT'),
-    (K, 157, 215, 'RATE / DIV'), (LED, 173, 277, ''),
-    (TG, 100, 297, 'MODE', ('ARP', 'SEQ', 'REC')), (TG, 100, 362, 'DIRECTION', ('ORD', 'FW/BW', 'RND')),
-    (TG, 100, 425, 'OCT / BANK', ('1', '2', '3')),
+    (J, 112, 92, 'RATE / DIV IN'), (JO, 235, 92, 'CV OUT'), (JO, 147, 142, 'VEL OUT'), (JO, 197, 142, 'GATE OUT'),
+    (K, 157, 215, 'RATE / DIV'), (LED, 197, 189, ''),
+    (TG, 121, 297, 'MODE', ('ARP', 'SEQ', 'REC')), (TG, 121, 362, 'DIRECTION', ('ORD', 'FW/BW', 'RND')),
+    (TG, 121, 425, 'OCT / BANK', ('1', '2', '3')),
     (SEL, 217, 357, 'SEQUENCE', ('1', '2', '3', '4')),
     (BT, 120, 515, 'REST'), (BT, 175, 515, 'TIE'), (BT, 230, 515, 'RATCHET')])
 mod('MODULATION', 275, 500, [
     (J, 347, 92, 'RATE IN'), (JO, 427, 92, 'NOISE OUT'), (J, 307, 142, 'SYNC IN'), (JO, 387, 142, 'S / H OUT'), (JO, 467, 142, 'WAVE OUT'),
-    (K, 373, 215, 'RATE'), (LED, 388, 277, ''),
+    (K, 373, 215, 'RATE'), (LED, 413, 189, ''),
     (SEL, 322, 360, 'WAVEFORM', ('#sine', '#saw', '#ramp', '#sq', '#stair', '#rnd')), (K, 432, 360, 'PITCH AMT'),
     (TGH, 383, 425, 'PITCH MOD ASSIGN', ('1 & 3', 'ALL', '2 & 4')),
     (K, 335, 515, 'CUTOFF AMT'), (K, 433, 515, 'PULSE WIDTH AMT')])
@@ -42,14 +42,14 @@ def util(x0, lfo=False):
     e = [(J, a, 92, ''), (J, b, 92, ''), (J, a, 142, ''), (J, b, 142, ''),
          (KB, c, 222, 'ATTENUATOR'), (J, a, 290, 'INPUT'), (JO, b, 290, 'OUTPUT'), (J, c, 335, 'CV IN')]
     if lfo:
-        e += [(K, c, 425, 'LFO RATE'), (LED, c, 474, ''), (J, a - 2, 492, 'RATE IN'), (JO, b + 2, 492, 'TRI OUT'), (JO, c, 540, 'SQUARE OUT')]
+        e += [(K, c, 425, 'LFO RATE'), (LED, c + 40, 399, ''), (J, a - 2, 492, 'RATE IN'), (JO, b + 2, 492, 'TRI OUT'), (JO, c, 540, 'SQUARE OUT')]
     else:
         e += [(KB, c, 425, 'ATTENUATOR'), (J, a, 492, 'INPUT'), (JO, b, 492, 'OUTPUT'), (J, c, 540, 'CV IN')]
     return e
 mod('UTILITIES', 505, 620, util(505))
 oe = []
 for i, cx in enumerate([680, 790, 900, 1010]):
-    oe += [(J, cx - 25, 92, 'PITCH IN'), (JO, cx + 25, 92, 'WAVE OUT'), (J, cx - 25, 142, 'PWM IN'), (J, cx + 25, 142, 'LIN FM IN'),
+    oe += [(J, cx - 26, 92, 'PITCH IN'), (JO, cx + 26, 92, 'WAVE OUT'), (J, cx - 26, 142, 'PWM IN'), (J, cx + 26, 142, 'LIN FM IN'),
            (SEL, cx, 222, 'OCTAVE', ("16'", "8'", "4'", "2'")),
            (SEL, cx, 510, 'WAVEFORM', ('#tri', '#saw', '#sq', '#pul'))]
     if i == 0:
@@ -76,9 +76,9 @@ mod('ENVELOPE GENERATORS', 1720, 2155, [
     (K, 1993, 222, 'ATTACK'), (K, 1993, 370, 'DECAY'), (K, 1993, 515, 'RELEASE'), (SL, 2100, 350, 'SUSTAIN', 0.62)],
     divs=[1940])
 mod('STEREO DELAY', 2160, 2375, [
-    (J, 2195, 113, 'FB CV IN'), (J, 2245, 92, 'DELAY 1 IN'), (J, 2295, 92, 'DELAY 2 IN'), (J, 2345, 113, 'MIX IN'),
-    (J, 2245, 142, 'TIME 1 IN'), (J, 2295, 142, 'TIME 2 IN'),
-    (K, 2270, 218, 'TIME'), (LED, 2270, 272, ''), (KB, 2212, 320, 'SPACING'), (K, 2324, 320, 'FEEDBACK'),
+    (J, 2195, 113, 'FB CV IN'), (J, 2242, 92, 'DELAY 1 IN'), (J, 2298, 92, 'DELAY 2 IN'), (J, 2345, 113, 'MIX IN'),
+    (J, 2242, 142, 'TIME 1 IN'), (J, 2298, 142, 'TIME 2 IN'),
+    (K, 2270, 218, 'TIME'), (LED, 2310, 192, ''), (KB, 2212, 320, 'SPACING'), (K, 2324, 320, 'FEEDBACK'),
     (K, 2270, 425, 'MIX'), (BT, 2240, 512, 'SYNC / TAP'), (BT, 2298, 512, 'PING PONG', 'lit')])
 mod('OUTPUT', 2380, 2495, [
     (J, 2413, 92, 'VCA 1 IN'), (J, 2465, 92, 'VCA 2 IN'), (J, 2413, 142, 'VCA 1 CV IN'), (J, 2465, 142, 'VCA 2 CV IN'),

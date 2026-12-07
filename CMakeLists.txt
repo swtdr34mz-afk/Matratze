@@ -67,12 +67,15 @@ juce_add_binary_data(MZData SOURCES
     fonts/Roboto-ExtraBold.ttf
     fonts/RobotoSemiCond-Light.ttf
     fonts/RobotoSemiCond-SemiBold.ttf
-    assets/plate.jpg)
+    assets/plate.jpg
+    assets/logo.png
+    assets/swtdr34mz.png)
 
 target_sources(Matratze PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/Art.cpp
+    src/Toggle3D.cpp
     dsp/matratze.c
     dsp/params.c
     dsp/patch.c

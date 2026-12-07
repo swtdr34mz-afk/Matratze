@@ -94,6 +94,12 @@ static float corr(const float *a, const float *b, int n)
     return (float)(ab / sqrt(aa * bb + 1e-20));
 }
 /* the share of the energy above 4 kHz (a simple high-pass: two one-poles) */
+static float tone(const float *x, int n, float hz)   /* the level of one frequency (Goertzel) */
+{
+    float w = 2.0f * 3.14159265f * hz / SR, cf = 2.0f * cosf(w), s1 = 0, s2 = 0;
+    for (int i = 0; i < n; i++) { float s0 = x[i] + cf * s1 - s2; s2 = s1; s1 = s0; }
+    return sqrtf(s1 * s1 + s2 * s2 - cf * s1 * s2) / (float)n;
+}
 static float hfShare(const float *x, int n)
 {
     double all = 0, hi = 0;
@@ -115,6 +121,8 @@ int main(void)
     float *l = calloc(N, sizeof(float)), *r = calloc(N, sizeof(float));
     if (system("mkdir -p out") != 0) return 2;
 
+    check(mz_params[P_SPLIT_KEY].def == 60.0f, "the split point starts at C3 (MIDI 60)");
+    check(mz_params[P_WIDE].def == 0.0f, "WIDE VOICES starts at 0");
     printf("envelopes\n");
     {
         mz_t *m = with_text("eg2Release=1 eg1Release=1 eg2Attack=0 vcaMode=0 voiceMode=0");
@@ -140,6 +148,11 @@ int main(void)
         mz_free(m);
     }
 
+    {   /* 7.12.: the factory sounds in a SIGNATURE folder at the top, INIT outside */
+        int nsig = 0;
+        for (int i = 0; i < mz_npresets; i++) nsig += strcmp(mz_preset_folder(i), "SIGNATURE") == 0;
+        check(nsig == 10 && strcmp(mz_preset_folder(0), "SIGNATURE") == 0, "presets: the 10 factory sounds in the SIGNATURE folder");
+    }
     printf("the factory sounds\n");
     for (int i = 0; i < mz_npresets; i++) {
         mz_t *m = with_preset(i);
@@ -167,9 +180,11 @@ int main(void)
         snprintf(what, sizeof(what), "%s: silent by itself, sounds when played, clean", mz_presets[i].name);
         check(idle < 1e-5f && lv > 0.02f && pk < 0.99f && allFinite(l, N) && allFinite(r, N), what);
         if (strcmp(mz_presets[i].name, "INIT") != 0) {
-            snprintf(what, sizeof(what), "%s: deep and dark (almost nothing above 4 kHz), wide", mz_presets[i].name);
-            check(hf < 0.01f && c < 0.9f, what);
+            snprintf(what, sizeof(what), "%s: as dark as the reference takes (MATR_1/2: 3.3 %% above 4 kHz by this measure), wide", mz_presets[i].name);
+            check(hf < 0.035f && c < 0.95f, what);   /* (WIDE VOICES at 0: the width from the stereo filter and the delay alone) */
         }
+        if (strcmp(mz_presets[i].name, "BETTKANTE BASS") == 0)   /* 7.12.: the bass was too narrow */
+            check(c < 0.7f, "BETTKANTE BASS: wide, not a mono bass in the middle");
         mz_free(m);
     }
 
@@ -228,6 +243,41 @@ int main(void)
     }
 
     printf("voices\n");
+    {   /* PARA 4 like the hardware: hold a bass, play a melody above it - each key its own VCO */
+        mz_t *m = with_text("voiceMode=2 osc1Oct=1 osc2Oct=1 osc3Oct=1 osc4Oct=1 osc1Wave=1 osc2Wave=1 osc3Wave=1 osc4Wave=1 "
+                            "mix1=0.5 mix2=0.5 mix3=0.5 mix4=0.5 cutoff=1 eg1Sustain=1 eg2Sustain=1 eg2Release=0.6 drift=0 "
+                            "osc2Freq=0 osc3Freq=0 osc4Freq=0");
+        float hiHz = 440.0f * powf(2.0f, (73 - 69) / 12.0f);
+        mz_note_on(m, 36, 100);
+        render(m, l, r, SR / 2);
+        float bassOnly = rms(l + SR / 4, SR / 4);
+        mz_note_on(m, 73, 100);
+        render(m, l, r, SR / 2);
+        float both = tone(l + SR / 4, SR / 4, hiHz);
+        mz_note_off(m, 73);
+        render(m, l, r, SR / 2);
+        float after = tone(l + SR / 4, SR / 4, hiHz);
+        check(both > 0.0f && after < both * 0.05f, "PARA 4: a released melody note stops while the bass is held (no note left ringing)");
+        float bassAgain = rms(l + SR / 4, SR / 4);
+        check(fabsf(bassAgain - bassOnly) < bassOnly * 0.25f, "PARA 4: the held bass alone sounds the same before and after (free VCOs are silent)");
+        mz_note_off(m, 36);
+        render(m, l, r, SR / 8);
+        check(rms(l, SR / 8) > bassOnly * 0.2f, "PARA 4: after the last key the notes fade with the envelope's release");
+        mz_free(m);
+        /* the bass alone: one VCO, not four in unison (quiet mixer, no saturation in the way) */
+        float lv[2];
+        for (int k = 0; k < 2; k++) {
+            mz_t *u = with_text(k ? "voiceMode=0 mix1=0.15 mix2=0.15 mix3=0.15 mix4=0.15 cutoff=1 eg2Sustain=1 drift=0"
+                                  : "voiceMode=2 mix1=0.15 mix2=0.15 mix3=0.15 mix4=0.15 cutoff=1 eg2Sustain=1 drift=0");
+            mz_note_on(u, 36, 100);
+            render(u, l, r, SR / 2);
+            lv[k] = rms(l + SR / 4, SR / 4);
+            mz_free(u);
+        }
+        float bassOne = lv[0], mono = lv[1];
+
+        check(bassOne < mono * 0.75f, "PARA 4: one key held sounds one VCO (MONO: all four)");
+    }
     {
         mz_t *m = with_text("voiceMode=4 split=1 splitKey=48 splitLevel=1 eg2Sustain=1");
         mz_note_on(m, 36, 100);
@@ -246,6 +296,7 @@ int main(void)
         mz_free(m);
         /* POLY 8: eight notes, eight voices; its CPU */
         m = with_preset(0);
+        mz_set_param(m, P_VOICE_MODE, 4);   /* (the factory sounds play POLY 4) */
         for (int k = 0; k < 8; k++) mz_note_on(m, 36 + k * 5, 100);
         clock_t t0 = clock();
         int secs = 10;
@@ -302,6 +353,7 @@ int main(void)
         srand(7);
         mz_t *m = mz_new(SR);
         int ok = 1;
+        float loudest = 0.0f;
         for (int round = 0; round < 400; round++) {
             for (int k = 0; k < 6; k++) {
                 int p = rand() % MZ_NPARAM;
@@ -319,12 +371,53 @@ int main(void)
             else mz_note_off(m, n);
             if (rand() % 7 == 0) mz_seq_rest(m), mz_seq_tie(m), mz_seq_ratchet(m), mz_tap(m);
             mz_render(m, l, r, 1 + rand() % 700);
-            ok &= allFinite(l, 64) && allFinite(r, 64);
+            int len = 64;
+            ok &= allFinite(l, len) && allFinite(r, len);
+            loudest = fmaxf(loudest, fmaxf(peak(l, len), peak(r, len)));
         }
         check(ok, "fuzz: random parameters, notes and cables - no crash, no NaN");
+        printf("    loudest peak in the fuzz: %.3f\n", loudest);
+        check(loudest <= 0.71f, "ear guard: no patch gets louder than -3 dBFS");
         mz_free(m);
     }
 
+    {   /* every patch there is with one cable: each output into each input, a note played - nothing breaks, nothing too loud */
+        int nOut = 0, nIn = 0, bad = 0;
+        float worst = 0.0f;
+        for (int a = 0; a < MZ_NJACK; a++) nOut += mz_jacks[a].dir == 'O', nIn += mz_jacks[a].dir != 'O';
+        for (int a = 0; a < MZ_NJACK; a++) {
+            if (mz_jacks[a].dir != 'O') continue;
+            for (int b = 0; b < MZ_NJACK; b++) {
+                if (mz_jacks[b].dir == 'O') continue;
+                mz_t *m = with_text("res1=0.9 res2=0.9 volume=1 eg2Sustain=1 dlyFeedback=0.9 dlyMix=0.5");
+                mz_cable c = { (short)a, (short)b };
+                mz_patch pt;
+                mz_patch_build(&pt, &c, 1);
+                mz_set_patch(m, &pt);
+                mz_note_on(m, 48, 127);
+                render(m, l, r, SR / 20);
+                mz_note_on(m, 96, 127);
+                render(m, l + SR / 20, r + SR / 20, SR / 20);
+                int n = SR / 10;
+                if (!allFinite(l, n) || !allFinite(r, n)) bad++;
+                worst = fmaxf(worst, fmaxf(peak(l, n), peak(r, n)));
+                mz_free(m);
+            }
+        }
+        printf("    %d outputs x %d inputs: loudest peak %.3f\n", nOut, nIn, worst);
+        check(bad == 0 && worst <= 0.71f, "every single-cable patch: finite and under -3 dBFS");
+    }
+    {   /* the ear guard: a screaming patch - both filters self-oscillating at the top, the oscillators FM-ing each other */
+        mz_t *m = with_text("cutoff=1 res1=1 res2=1 envAmt=1 volume=1 mix1=1 mix2=1 mix3=1 mix4=1 osc1Oct=3 osc2Oct=3 osc3Oct=3 osc4Oct=3 "
+                            "eg2Sustain=1 dlyFeedback=1 dlyMix=1 cable=osc2Out>osc1Fm cable=osc1Out>osc2Fm cable=osc3Out>cutoff1In");
+        mz_note_on(m, 108, 127);
+        mz_note_on(m, 101, 127);
+        render(m, l, r, SR * 3);
+        float hfLevel = rms(l + SR, SR * 2) * sqrtf(hfShare(l + SR, SR * 2));
+        printf("    screaming patch: peak %.3f, highs %.3f\n", peak(l, SR * 3), hfLevel);
+        check(allFinite(l, SR * 3) && peak(l, SR * 3) <= 0.71f && hfLevel < 0.2f, "ear guard: a screaming patch stays under -3 dBFS, its highs held down");
+        mz_free(m);
+    }
     printf("\n%s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
     free(l);
     free(r);

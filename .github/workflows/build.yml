@@ -101,6 +101,12 @@ jobs:
         with:
           name: MATRATZE-panel
           path: shots/
+      - name: the pictures on a branch too (a chat can fetch them with git; artifacts are out of its reach)
+        if: github.event_name == 'pull_request'
+        run: |
+          cd shots && git init -q && git checkout -q -b r && git add -A
+          git -c user.name=ci -c user.email=ci@localhost commit -qm "renders ${{ github.event.pull_request.head.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" r:refs/heads/renders-${{ github.head_ref }}
 
   build:
     needs: plan

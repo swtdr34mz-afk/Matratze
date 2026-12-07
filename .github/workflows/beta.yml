@@ -46,8 +46,6 @@ jobs:
           if [ -z "$HOOK" ]; then echo "::warning::secret DISCORD_WEBHOOK_BETA missing - nothing posted"; exit 0; fi
           n=1; [ -n "$pr" ] && n=$(( $(gh api "repos/$R/issues/$pr/comments" --jq '[.[]|select(.body|startswith("Beta "))]|length') + 1 ))
           echo "go=yes" >> "$GITHUB_OUTPUT"; echo "pr=$pr" >> "$GITHUB_OUTPUT"; echo "n=$n" >> "$GITHUB_OUTPUT"
-          title=""; [ -n "$pr" ] && title=$(gh api "repos/$R/pulls/$pr" --jq .title)
-          echo "title=$title" >> "$GITHUB_OUTPUT"
 
       - name: the downloads of that run
         if: steps.w.outputs.go == 'yes'
@@ -75,7 +73,6 @@ jobs:
           name=$(ls out | head -1 | cut -d- -f1); n=${{ steps.w.outputs.n }}
           v=$(ls out | head -1 | sed -E 's/^[^-]+-([^-]*-beta[0-9]+)-.*/\1/')
           msg="**$name $v** - beta for supporters, not public yet."
-          [ -n "${{ steps.w.outputs.title }}" ] && msg="$msg"$'\n'"${{ steps.w.outputs.title }}"
           [ -n "$NOTE" ] && msg="$msg"$'\n'"$NOTE"
           msg="$msg"$'\n'"Mac: the .pkg installs it. Bugs and feedback right here, please."
           big=""

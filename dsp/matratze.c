@@ -35,6 +35,8 @@ typedef struct {
     int gate;          /* the keyboard's gate */
     int trig;          /* a new attack asked for */
     float target[4];   /* each VCO's note (para: its own) */
+    float oscGate[4];  /* para: each VCO's own gate - on while its key is held (all on in the release after the last key) */
+    float oscLev[4];   /* (smoothed, a few ms: no click)*/
     float pitch[4];    /* (glided) */
     osc_t osc[4];
     ladder_t f1, f2;
@@ -113,6 +115,8 @@ struct mz {
     double dlyLedPh;
 
     float outDcL, outDcR, outDcLx, outDcRx;
+    float safeG, hfEnv, hfLpL, hfLpR;
+    float lowL, lowR, subL, subR;       /* the output's bass lift (a broad bump round 60-160 Hz) */   /* the ear guard: a peak limiter and a damper for loud, piercing highs */
 };
 
 /* ------------------------------------------------------------------------------------------------ helpers --- */
@@ -234,6 +238,9 @@ void mz_reset(mz_t *m)
     m->arpNote = -1;
     m->arpGateLeft = 0;
     m->outDcL = m->outDcR = m->outDcLx = m->outDcRx = 0.0f;
+    m->safeG = 1.0f;
+    m->hfEnv = m->hfLpL = m->hfLpR = 0.0f;
+    m->lowL = m->lowR = m->subL = m->subR = 0.0f;
 }
 
 void mz_set_param(mz_t *m, int p, float v)
@@ -372,6 +379,14 @@ static void paraAssign(mz_t *m, int newNote, int newVel)
         int s = slots == 1 ? 0 : slots == 2 ? o / 2 : o;
         v->target[o] = (float)slotPitch[s];
     }
+    /* each VCO's own gate, as on the hardware: a VCO sounds while its key is held; a released key's VCO goes quiet
+     * while others are still held (no left-over notes ringing on); free VCOs are silent (unless PARAPHONIC UNISON).
+     * After the last key all keep their notes and fade together with the envelope's release. */
+    if (ns > 0)
+        for (int o = 0; o < 4; o++) {
+            int s = slots == 1 ? 0 : slots == 2 ? o / 2 : o;
+            v->oscGate[o] = (m->slotHeld[s] || unison) ? 1.0f : 0.0f;
+        }
     if (ns > 0) {
         int newest = sounding[ns - 1];
         int retrig = !wasGate || (newNote >= 0 && m->p[P_MULTI_TRIG] > 0.5f);
@@ -394,9 +409,15 @@ static void polyOn(mz_t *m, int note, int vel)
             if (!m->v[i].gate && (best < 0 || m->v[i].age < m->v[best].age)) best = i;
     }
     if (best < 0) {
-        best = 0;
-        for (int i = 1; i < n; i++)
-            if (m->v[i].age < m->v[best].age) best = i;
+        /* all voices busy: the oldest one goes - but never the lowest held note (a bass held under chords keeps
+         * sounding, as a player expects; POLY 4 with a bass and a four-note chord) */
+        int low = -1;
+        for (int i = 0; i < n; i++)
+            if (m->v[i].gate && (low < 0 || m->v[i].note < m->v[low].note)) low = i;
+        if (low >= 0 && note < m->v[low].note) low = -1;   /* (a new note below it: it becomes the bass, the old may go) */
+        for (int i = 0; i < n; i++)
+            if (i != low && (best < 0 || m->v[i].age < m->v[best].age)) best = i;
+        if (best < 0) best = 0;
     }
     voice_t *v = &m->v[best];
     for (int o = 0; o < 4; o++) v->target[o] = (float)note;
@@ -730,7 +751,7 @@ static inline float ladder(ladder_t *f, float x, float hz, float res, int hp, fl
     /* (y4 = G^4 u + G^3 S1' ...: each stage y = G x + (1 - G) s) */
     float G2 = G * G;
     float sigma = G2 * G * S1 + G2 * S2 + G * S3 + S4;
-    float comp = 1.0f + 0.35f * k;   /* a little of the bass the resonance takes */
+    float comp = 1.0f + 0.55f * k;   /* most of the bass the resonance takes comes back (a Moog ladder thins out) */
     float u = (x * comp - k * sigma) / (1.0f + k * G2 * G2);
     u = sat(u * 0.9f) * 1.11f;
     float y[4], in = u;
@@ -738,7 +759,10 @@ static inline float ladder(ladder_t *f, float x, float hz, float res, int hp, fl
         float v = (in - f->s[i]) * G;
         y[i] = v + f->s[i];
         f->s[i] = y[i] + v;
-        in = y[i];
+        /* each transistor pair bends a little when driven: the ladder growls as it gets louder, its resonance
+         * rounds off instead of whistling thin (a soft cubic between the stages) */
+        float yy = clampf(y[i], -1.5f, 1.5f);
+        in = yy - 0.12f * yy * yy * yy;
     }
     if (hp) return u - 4.0f * y[0] + 6.0f * y[1] - 4.0f * y[2] + y[3];
     return y[3];
@@ -801,6 +825,8 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     for (int k = 0; k < 4; k++) v->drift[k] += (v->driftTarget[k] - v->drift[k]) * 0.0002f;
 
     /* the oscillators */
+    int para = polyCount(m) == 0 && v == &m->v[0];
+    float gateC = 1.0f / (0.004f * (float)sr);
     float pin = 0.0f;
     float lfo = m->lfoVal;
     int masterWrapped = 0;
@@ -841,6 +867,10 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
             y = t < pw ? 1.0f : -1.0f;
             y += polyblep(t, adt) - polyblep(fmod(t + 1.0 - pw, 1.0), adt);
             if (w == 3) y = y * 0.8f + (1.0f - 2.0f * pw) * 0.8f;   /* (the narrow pulse without its DC) */
+        }
+        if (para) {
+            v->oscLev[k] += (v->oscGate[k] - v->oscLev[k]) * gateC;
+            y *= v->oscLev[k];
         }
         o[J_OSC1_OUT + k * 4] = y * 5.0f;
         masterWrapped = wrapped;
@@ -931,6 +961,8 @@ static inline float dread(const float *b, int len, int w, float d)
 void mz_render(mz_t *m, float *outL, float *outR, int n)
 {
     const float sr = m->sr;
+    const float hfC = 1.0f - expf(-2.0f * PI_F * 5000.0f / sr);
+    const float lowC = 1.0f - expf(-2.0f * PI_F * 160.0f / sr), subC = 1.0f - expf(-2.0f * PI_F * 55.0f / sr);   /* (the ear guard's split, about 5 kHz) */
     int vm = voiceMode(m);
     if (vm != m->lastMode) {
         /* another voice mode: the notes start over */
@@ -982,7 +1014,7 @@ void mz_render(mz_t *m, float *outL, float *outR, int n)
             c.sync[k] = k > 0 && m->p[P_SYNC_ENABLE] > 0.5f && m->p[P_SYNC2 + k - 1] > 0.5f;
         }
         c.vel = m->ps[P_VELOCITY];
-        c.drift = m->ps[P_DRIFT] * 0.12f;
+        c.drift = m->ps[P_DRIFT] * 0.3f;   /* (up to a third of a semitone: the slow beating of detuned analog oscillators) */
         c.cc74Oct = (m->cc74 - 0.5f) * 6.0f;
         c.wide = npoly ? m->ps[P_WIDE] : 0.0f;
         float lfoHz = mz_lfo_hz(m->ps[P_LFO_RATE]), lfo2Hz = mz_lfo2_hz(m->ps[P_LFO2_RATE]);
@@ -1107,13 +1139,41 @@ void mz_render(mz_t *m, float *outL, float *outR, int n)
             float mx = clampf(dmix + mxin / 10.0f, 0.0f, 1.0f);
             float dg = cosf(mx * PI_F * 0.5f), wg = sinf(mx * PI_F * 0.5f) * 1.2f;
             float oL = (L * dg + wet[0] * wg) * gain, oR = (R * dg + wet[1] * wg) * gain;
-            /* out: no DC, softly limited */
+            /* the ear guard - whatever is patched, nothing harmful leaves the plugin:
+             * 1. a broken number (a runaway patch) never reaches the host: silence, and the engine starts clean */
+            if (!isfinite(oL) || !isfinite(oR) || !isfinite(m->outDcL) || !isfinite(m->outDcR)) {
+                float g = m->safeG;
+                mz_reset(m);
+                m->safeG = g;
+                oL = oR = 0.0f;
+            }
+            /* the bass lifted (+4 dB round 60-160 Hz, the deepest sub left alone): the weight and punch of the
+             * hardware's output stage */
+            m->lowL += (oL - m->lowL) * lowC;
+            m->lowR += (oR - m->lowR) * lowC;
+            m->subL += (oL - m->subL) * subC;
+            m->subR += (oR - m->subR) * subC;
+            oL += 0.6f * (m->lowL - m->subL);
+            oR += 0.6f * (m->lowR - m->subR);
+            /* 2. no DC, softly saturated */
             m->outDcL = oL - m->outDcLx + 0.9995f * m->outDcL;
             m->outDcLx = oL;
             m->outDcR = oR - m->outDcRx + 0.9995f * m->outDcR;
             m->outDcRx = oR;
-            outL[idx] = sat(m->outDcL * 1.2f) / 1.2f;
-            outR[idx] = sat(m->outDcR * 1.2f) / 1.2f;
+            float yL = sat(m->outDcL * 1.2f) / 1.2f, yR = sat(m->outDcR * 1.2f) / 1.2f;
+            /* 3. loud piercing highs (a screaming filter, audio-rate FM into the top) are pulled down: above about 5 kHz
+             *    the level may not stay over -14 dBFS */
+            m->hfLpL += (yL - m->hfLpL) * hfC;
+            m->hfLpR += (yR - m->hfLpR) * hfC;
+            float hf = fmaxf(fabsf(yL - m->hfLpL), fabsf(yR - m->hfLpR));
+            m->hfEnv += (hf > m->hfEnv ? 0.02f : 0.00004f) * (hf - m->hfEnv);
+            float hfG = m->hfEnv > 0.2f ? 0.2f / m->hfEnv : 1.0f;
+            /* 4. a peak limiter at -3 dBFS (instant down, slow back up) */
+            float pk = fmaxf(fabsf(yL), fabsf(yR)) * hfG;
+            float want = pk > 0.707f ? 0.707f / pk : 1.0f;
+            m->safeG = want < m->safeG ? want : m->safeG + (want - m->safeG) * 0.0002f;
+            outL[idx] = yL * hfG * m->safeG;
+            outR[idx] = yR * hfG * m->safeG;
             m->dlyLedPh += 1.0 / (double)m->dt1;
             if (m->dlyLedPh >= 1.0) m->dlyLedPh -= 1.0;
         }

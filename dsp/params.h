@@ -75,15 +75,15 @@ enum { MZ_KNOB, MZ_BIP, MZ_CHOICE, MZ_BOOL, MZ_INT };
     X(P_MULTI_TRIG, "multiTrig", "MULTI TRIG", 0, 1, 0, MZ_BOOL, 0) \
     X(P_GLIDE, "glide", "GLIDE", 0, 1, 0, MZ_KNOB, 0) \
     X(P_VOICE_MODE, "voiceMode", "VOICE MODE", 0, 4, 4, MZ_CHOICE, "1 PARA|2 PARA|4 PARA|POLY 4|POLY 8") \
-    X(P_WIDE, "wide", "WIDE VOICES", 0, 1, 0.4f, MZ_KNOB, 0) \
+    X(P_WIDE, "wide", "WIDE VOICES", 0, 1, 0.0f, MZ_KNOB, 0) \
     X(P_SPLIT, "split", "LOW SPLIT", 0, 1, 0, MZ_BOOL, 0) \
-    X(P_SPLIT_KEY, "splitKey", "SPLIT KEY", 24, 84, 48, MZ_INT, 0) \
+    X(P_SPLIT_KEY, "splitKey", "SPLIT KEY", 24, 84, 60, MZ_INT, 0) \
     X(P_SPLIT_OCT, "splitOct", "SPLIT OCTAVE", 0, 2, 1, MZ_CHOICE, "-2|-1|0") \
     X(P_SPLIT_LEVEL, "splitLevel", "SPLIT LEVEL", 0, 1, 0.8f, MZ_KNOB, 0) \
     X(P_MOD_WHEEL, "modWheel", "MOD WHEEL", 0, 1, 0, MZ_KNOB, 0) \
     X(P_DLY_BRIGHT, "dlyBright", "DELAY BRIGHT", 0, 1, 0, MZ_BOOL, 0) \
     X(P_DLY_BEND, "dlySyncBend", "DELAY SYNC BEND", 0, 1, 1, MZ_BOOL, 0) \
-    X(P_PARA_UNISON, "paraUnison", "PARAPHONIC UNISON", 0, 1, 1, MZ_BOOL, 0) \
+    X(P_PARA_UNISON, "paraUnison", "PARAPHONIC UNISON", 0, 1, 0, MZ_BOOL, 0) \
     X(P_BEND_RANGE, "bendRange", "BEND RANGE", 1, 12, 2, MZ_INT, 0) \
     X(P_KB_OCTAVE, "kbOctave", "KB OCTAVE", -2, 2, 0, MZ_INT, 0) \
     X(P_VELOCITY, "velocity", "VELOCITY", 0, 1, 0.3f, MZ_KNOB, 0) \

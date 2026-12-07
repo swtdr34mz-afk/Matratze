@@ -14,8 +14,10 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'design'))
 import render as R   # the approved layout (MODS), unchanged
 
-OX, OY = 62, 78                    # variant C: the photo frame's origin on the canvas
-W, H = 1725, 1240                  # the canvas (the editor's own size)
+# variant C's canvas (1725 x 1240, frame origin 62, 78) cropped to the plate, the header row above it and a thin rim
+# of the case: no wide dark border round the panel
+OX, OY = 62 - 109, 78 - 53         # the photo frame's origin on the canvas
+W, H = 1581, 1183                  # the canvas (the editor's own size)
 ROW2 = (-1530, 548)                # the modules from x0 >= 1605 go to the second row
 PX0, PY0 = OX + 75 - 18, OY + R.PT - 22
 PX1, PY1 = OX + 1600 + 18, OY + R.PB + 548 + 22
@@ -202,8 +204,12 @@ def plate(scale, path):
     img = Image.fromarray(np.clip(case * L[..., None], 0, 255).astype(np.uint8)).convert('RGBA')
     px0, py0, px1, py1 = PX0 * s, PY0 * s, PX1 * s, PY1 * s
     pw, ph = int(px1 - px0), int(py1 - py0)
-    tex = R.panel_texture(pw, ph, (52, 53, 56), 11)
-    LL = R.lamp(pw, ph, pw * 0.3, ph * 0.05, pw * 0.42, 0.22)
+    # 7.12.: the plate lighter, matter and finer - a fine powder-coat grain, no blotches, the lamp only a soft glow
+    rng = np.random.default_rng(11)
+    n = rng.normal(0, 1, (ph, pw)).astype(np.float32)
+    soft = np.array(Image.fromarray(((n * 20) + 128).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8 * s)), np.float32) - 128
+    tex = np.array((64, 65, 68), np.float32)[None, None, :] + (n * 1.6 + soft * 0.18)[..., None]
+    LL = R.lamp(pw, ph, pw * 0.3, ph * 0.05, pw * 0.42, 0.09)
     pl = np.clip(tex * LL[..., None], 0, 255)
     yy, xx = np.mgrid[0:ph, 0:pw]
     e = np.minimum.reduce([xx, yy, pw - 1 - xx, ph - 1 - yy]).astype(np.float32)
@@ -211,14 +217,6 @@ def plate(scale, path):
     pl[(yy < 2 * s)] += 25
     pl[(xx < 2 * s)] += 15
     img.paste(Image.fromarray(np.clip(pl, 0, 255).astype(np.uint8)), (int(px0), int(py0)))
-    for cx0 in [10 * s, px1 + 12 * s]:
-        cw = int(px0 - 22 * s) if cx0 < px0 else int(Wp - cx0 - 10 * s)
-        ch = int(Hp - 20 * s)
-        t = R.panel_texture(cw, ch, (24, 24, 26), 5)
-        yy2, xx2 = np.mgrid[0:ch, 0:cw]
-        t *= (0.8 + 0.2 * (1 - yy2 / ch))[..., None]
-        t[:, :int(2 * s)] += 30
-        img.paste(Image.fromarray(np.clip(t, 0, 255).astype(np.uint8)), (int(cx0), int(10 * s)))
     # dust, lint and smudges: only on the free plate, between the parts
     mk = mask_for(s)
     dust = Image.new('RGBA', (Wp, Hp), (0, 0, 0, 0)); ddr = ImageDraw.Draw(dust)

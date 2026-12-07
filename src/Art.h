@@ -34,7 +34,10 @@ struct Cache
 };
 
 /* pictures, premultiplied ARGB; sizes in pixels; c: their centre is the image's centre */
-juce::Image knob(float rPx, char kind, juce::uint32 seed);   /* kind: 'k' knob, 'c' the big CUTOFF, 's' a pointer knob */
+juce::Image knob(float rPx, char kind, juce::uint32 seed, float use = 0.3f);   /* use: how much it was turned over the years (0..1) */
+float knobLift(float r);
+juce::Point<float> knobTop(float r, juce::uint32 seed);   /* the top's centre, from the element's centre (as drawn) */
+juce::Image toggle(float pxPerUnit, float pos, juce::uint32 seed);   /* a whole toggle (nut, lever, shadow) at a position -1..1 */   /* how much higher its top is drawn than its foot (the knob's height, seen a little from the front) */   /* kind: 'k' knob, 'c' the big CUTOFF, 's' a pointer knob */
 juce::Image jack(float rPx, juce::uint32 seed);
 juce::Image button(float wPx, bool lit, juce::uint32 seed);
 juce::Image led(float rPx, bool on);
