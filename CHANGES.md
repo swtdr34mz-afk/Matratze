@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.1
 - more punch and weight: a held bass is never stolen by a chord (POLY 4), a broad bass lift at the output, the filter growls as it is driven (each ladder stage bends a little) and keeps more of its bass at high resonance
 - every name keeps clear of the section frames and dividers; the ARP/SEQ switches centred over their positions; VCA MODE's words fit inside OUTPUT
 - ear guard: whatever is patched, the output stays under -3 dBFS, loud piercing highs are pulled down, and a runaway patch falls silent instead of reaching the speakers (tested with every single-cable patch and a deliberately screaming one)
