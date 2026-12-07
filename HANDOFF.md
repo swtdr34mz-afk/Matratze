@@ -38,3 +38,11 @@ Neuer Chat: zuerst diese Datei lesen, dann `CLAUDE.md`. Tom sagt nur „Weiter m
 ## Werkzeuge im Chat
 - Kein JUCE-Build lokal möglich (Grafik-Bibliotheken fehlen, keine Installs). Klang lässt sich ohne JUCE prüfen:
   `cc -O2 -Idsp tests/demo.c dsp/*.c -lm -o demo && ./demo` (schreibt `out/*.wav`).
+
+## Stand 7.12.2026 (morgens)
+- Kabel (Verlet-Kette) und Splitter-Knopf im echten CI-Render geprüft: ok. Logo zurück auf die feine Version (wie 4d33714), Toms Wunsch.
+- Schrift: PRINT 1.3, Buchsennamen gestaucht auf max. 48 px. Reicht noch nicht für Prophet-5-Lesbarkeit: Buchsen stehen nur 50 px auseinander.
+  Offen (Tom entscheidet): Buchsenreihen im Layout (design/render.py → tools/make_panel.py) weiter auseinanderziehen, dann größere Schrift.
+- Neue Splitter landen rechts neben dem Logo (1498, 689), nicht mehr am Rahmen.
+- Achtung: jeder Push bricht den laufenden CI-Build ab – vor dem Zeigen prüfen, dass renders-gui-realism zum letzten Commit gehört.
+- Weiter: hold, kein Merge, kein Release.
