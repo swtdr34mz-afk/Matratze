@@ -115,6 +115,7 @@ int main(void)
     float *l = calloc(N, sizeof(float)), *r = calloc(N, sizeof(float));
     if (system("mkdir -p out") != 0) return 2;
 
+    check(mz_params[P_SPLIT_KEY].def == 60.0f, "the split point starts at C3 (MIDI 60)");
     printf("envelopes\n");
     {
         mz_t *m = with_text("eg2Release=1 eg1Release=1 eg2Attack=0 vcaMode=0 voiceMode=0");

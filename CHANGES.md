@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- the window opens at a comfortable size the first time (at most the standard size and 70 % of the screen; it was far too big in FL Studio) and never larger than the screen
+- LOW SPLIT: the split point starts at C3
 - bigger print everywhere: jack labels ~12 px, knob labels ~13 px in the standard window; jack and button names get exactly the room to their neighbours; the oscillators' and the delay's jacks a little further apart
 - the MATRATZE logo in the drawn style: thin outline, red and cyan lines just off register
 - every splitter has its own on/off button (lit cyan when on); off, nothing passes through it, its cables stay plugged

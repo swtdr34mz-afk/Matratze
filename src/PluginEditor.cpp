@@ -1645,15 +1645,20 @@ void Panel::paintPerformanceStatic(juce::Graphics &g, float d)
 /* ---------------------------------------------------------------------------------------------- the editor --- */
 MzEditor::MzEditor(MzProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p, *resources)
 {
-    /* the size: the project's; in a new instance the last one used; the very first time as large as the screen allows */
+    /* the size: the project's; in a new instance the last one used; the very first time a comfortable size (at most
+     * the standard size and 70 % of the screen: hosts such as FL Studio add their own frame round it). Never larger than
+     * the screen, whatever was saved. */
     float s = proc.uiScale.load();
     if (s <= 0.0f) s = (float)winsize::last("MATRATZE", -1.0);
+    float fit = 2.5f;
+    if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+        fit = juce::jmin((float)d->userArea.getWidth() * 0.92f / mzp::Panel::W, (float)d->userArea.getHeight() * 0.85f / mzp::Panel::H);
     if (s <= 0.0f) {
         s = 0.8f;
         if (auto *d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
-            s = juce::jmin((float)d->userArea.getWidth() * 0.9f / mzp::Panel::W, (float)d->userArea.getHeight() * 0.85f / mzp::Panel::H);
+            s = juce::jmin(1.0f, (float)d->userArea.getWidth() * 0.7f / mzp::Panel::W, (float)d->userArea.getHeight() * 0.7f / mzp::Panel::H);
     }
-    s = juce::jlimit(0.35f, 2.5f, s);
+    s = juce::jlimit(0.35f, juce::jmax(0.35f, fit), s);
     proc.uiScale.store(s);
     addAndMakeVisible(panel);
     setResizable(true, true);
