@@ -10,66 +10,66 @@
 
 const mz_preset mz_presets[] = {
     { "DEEP MATRON",
-      "voiceMode=4 osc1Oct=0 osc2Oct=1 osc3Oct=2 osc4Oct=1 osc1Wave=1 osc2Wave=1 osc3Wave=2 osc4Wave=2 osc2Freq=0.14 "
+      "voiceMode=3 osc1Oct=0 osc2Oct=1 osc3Oct=2 osc4Oct=1 osc1Wave=1 osc2Wave=1 osc3Wave=2 osc4Wave=2 osc2Freq=0.14 "
       "osc3Freq=-0.06 osc4Freq=0.05 mix1=0.35 mix2=0.56 mix3=0.25 mix4=0.36 cutoff=0.55 res1=0.57 res2=0.45 "
       "filterMode=1 spacing=0.3 envAmt=0.21 kbTrack=0.41 eg1Attack=0.7 eg1Decay=0.62 eg1Sustain=0.45 eg1Release=0.62 "
       "eg2Attack=0.72 eg2Decay=0.60 eg2Sustain=0.85 eg2Release=0.62 vcaMode=1 dlyTime=0.76 dlySpacing=0.49 "
-      "dlyFeedback=0.4 dlyMix=0.16 wide=0.91 lfoRate=0.18 cutoffAmt=0.3 drift=0.45 modWheel=0.35"},
+      "dlyFeedback=0.4 dlyMix=0.16 wide=0 lfoRate=0.18 cutoffAmt=0.3 drift=0.45 modWheel=0.35"},
     { "FEDERKERN",
-      "voiceMode=4 osc1Oct=0 osc2Oct=1 osc3Oct=1 osc1Wave=1 osc2Wave=2 osc3Wave=1 osc3Freq=0.12 mix1=0.45 mix2=0.45 "
+      "volume=0.85 voiceMode=3 osc1Oct=0 osc2Oct=1 osc3Oct=1 osc1Wave=1 osc2Wave=2 osc3Wave=1 osc3Freq=0.12 mix1=0.45 mix2=0.45 "
       "mix3=0.38 mix4=0 cutoff=0.597 res1=0.5 res2=0.42 filterMode=1 spacing=0.32 envAmt=0.42 kbTrack=0.4 "
       "eg1Attack=0.02 eg1Decay=0.46 eg1Sustain=0.12 eg1Release=0.42 eg2Attack=0.02 eg2Decay=0.55 eg2Sustain=0.45 "
-      "eg2Release=0.45 vcaMode=1 dlyTime=0.76 dlySpacing=-0.25 dlyFeedback=0.36 dlyMix=0.14 wide=0.85 lfoRate=0.18 "
+      "eg2Release=0.45 vcaMode=1 dlyTime=0.76 dlySpacing=-0.25 dlyFeedback=0.36 dlyMix=0.14 wide=0 lfoRate=0.18 "
       "drift=0.45" },
     { "KOPFKISSEN",
-      "voiceMode=4 osc1Oct=1 osc2Oct=1 osc3Oct=2 osc4Oct=2 osc1Wave=1 osc2Wave=1 osc3Wave=1 osc4Wave=0 osc2Freq=0.15 "
+      "voiceMode=3 osc1Oct=1 osc2Oct=1 osc3Oct=2 osc4Oct=2 osc1Wave=1 osc2Wave=1 osc3Wave=1 osc4Wave=0 osc2Freq=0.15 "
       "osc4Freq=-0.04 mix1=0.68 mix2=0.31 mix3=0.05 mix4=0.01 cutoff=0.65 res1=0.44 res2=0.47 filterMode=1 "
       "spacing=-0.01 envAmt=0.06 kbTrack=0.31 eg1Attack=0.74 eg1Decay=0.65 eg1Sustain=0.55 eg1Release=0.68 "
       "eg2Attack=0.75 eg2Decay=0.60 eg2Sustain=0.90 eg2Release=0.70 vcaMode=1 dlyTime=0.76 dlySpacing=0.46 "
-      "dlyFeedback=0.42 dlyMix=0.17 wide=0.97 lfoRate=0.18 cutoffAmt=0.3 modWheel=0.35 drift=0.45"},
+      "dlyFeedback=0.42 dlyMix=0.17 wide=0 lfoRate=0.18 cutoffAmt=0.3 modWheel=0.35 drift=0.45"},
     { "BETTKANTE BASS",
       "voiceMode=0 osc1Oct=0 osc2Oct=2 osc3Oct=2 osc4Oct=2 osc1Wave=1 osc2Wave=1 osc3Wave=0 osc4Wave=1 osc2Freq=0.1 "
       "mix1=0.71 mix2=0.52 mix3=0.45 mix4=0.49 cutoff=0.53 res1=0.74 res2=0.39 filterMode=1 spacing=-0.36 envAmt=0.15 "
       "kbTrack=0.55 eg1Attack=0.0 eg1Decay=0.44 eg1Sustain=0.20 eg1Release=0.30 eg2Attack=0.0 eg2Decay=0.50 "
       "eg2Sustain=0.80 eg2Release=0.28 vcaMode=0 glide=0.18 dlyMix=0.12 dlySpacing=0.46 dlyFeedback=0.2 velocity=0.5 "
-      "lfoRate=0.18 dlyTime=0.76 drift=0.45 wide=0.91"},
+      "lfoRate=0.18 dlyTime=0.76 drift=0.45 wide=0"},
     { "SCHLAFWANDLER",
-      "voiceMode=4 osc1Oct=0 osc2Oct=1 osc3Oct=1 osc4Oct=0 osc1Wave=2 osc2Wave=3 osc3Wave=2 osc4Wave=0 osc3Freq=0.15 "
+      "voiceMode=3 osc1Oct=0 osc2Oct=1 osc3Oct=1 osc4Oct=0 osc1Wave=2 osc2Wave=3 osc3Wave=2 osc4Wave=0 osc3Freq=0.15 "
       "mix1=0.3 mix2=0.51 mix3=0.45 mix4=0.2 cutoff=0.68 res1=0.48 res2=0.42 filterMode=1 spacing=-0.26 envAmt=0.15 "
       "eg1Attack=0.7 eg1Release=0.62 eg2Attack=0.72 eg2Sustain=0.85 eg2Release=0.64 vcaMode=1 lfoRate=0.18 lfoWave=5 "
-      "pwAmt=0.55 cutoffAmt=0.35 modWheel=0.45 dlyTime=0.76 dlySpacing=0.28 dlyFeedback=0.45 dlyMix=0.16 wide=0.87 "
+      "pwAmt=0.55 cutoffAmt=0.35 modWheel=0.45 dlyTime=0.76 dlySpacing=0.28 dlyFeedback=0.45 dlyMix=0.16 wide=0 "
       "drift=0.45 kbTrack=0.49"},
     { "DAUNENDECKE",
-      "voiceMode=4 osc1Oct=1 osc2Oct=1 osc3Oct=1 osc4Oct=0 osc1Wave=1 osc2Wave=1 osc3Wave=1 osc4Wave=0 osc2Freq=0.14 "
+      "voiceMode=3 osc1Oct=1 osc2Oct=1 osc3Oct=1 osc4Oct=0 osc1Wave=1 osc2Wave=1 osc3Wave=1 osc4Wave=0 osc2Freq=0.14 "
       "osc3Freq=-0.12 mix1=0.42 mix2=0.42 mix3=0.42 mix4=0.30 cutoff=0.639 res1=0.4 res2=0.42 filterMode=1 "
       "spacing=0.35 envAmt=0.10 eg1Attack=0.75 eg1Sustain=0.70 eg1Release=0.72 eg2Attack=0.75 eg2Sustain=0.95 "
-      "eg2Release=0.74 vcaMode=1 dlyTime=0.76 dlySpacing=0.45 dlyFeedback=0.48 dlyMix=0.18 wide=0.95 lfoRate=0.18 "
+      "eg2Release=0.74 vcaMode=1 dlyTime=0.76 dlySpacing=0.45 dlyFeedback=0.48 dlyMix=0.18 wide=0 lfoRate=0.18 "
       "pitchAmt=0.10 modWheel=0.3 drift=0.45 cutoffAmt=0.25" },
     { "TIEFSCHLAF SPLIT",
-      "voiceMode=4 split=1 splitKey=48 splitOct=1 splitLevel=0.85 osc1Oct=0 osc2Oct=1 osc3Oct=2 osc4Oct=1 osc1Wave=1 "
+      "voiceMode=3 split=1 splitKey=48 splitOct=1 splitLevel=0.85 osc1Oct=0 osc2Oct=1 osc3Oct=2 osc4Oct=1 osc1Wave=1 "
       "osc2Wave=1 osc3Wave=1 osc4Wave=0 osc3Freq=0.13 mix1=0.61 mix2=0.31 mix3=0.56 mix4=0.36 cutoff=0.52 res1=0.59 "
       "res2=0.68 filterMode=1 spacing=-0.37 envAmt=0.29 eg1Attack=0.6 eg1Decay=0.55 eg1Sustain=0.40 eg1Release=0.58 "
-      "eg2Attack=0.62 eg2Sustain=0.85 eg2Release=0.58 vcaMode=1 dlyTime=0.76 dlySpacing=0.28 dlyMix=0.15 wide=0.95 "
+      "eg2Attack=0.62 eg2Sustain=0.85 eg2Release=0.58 vcaMode=1 dlyTime=0.76 dlySpacing=0.28 dlyMix=0.15 wide=0 "
       "lfoRate=0.18 drift=0.45 kbTrack=0.52"},
     { "RING DER NACHT",
-      "voiceMode=4 osc1Oct=1 osc2Oct=1 osc3Oct=2 osc4Oct=2 osc1Wave=1 osc2Wave=0 osc3Wave=1 osc4Wave=0 osc3Freq=7 "
+      "voiceMode=3 osc1Oct=1 osc2Oct=1 osc3Oct=2 osc4Oct=2 osc1Wave=1 osc2Wave=0 osc3Wave=1 osc4Wave=0 osc3Freq=7 "
       "osc4Freq=0.3 mix1=0.36 mix2=0.49 mix3=0.38 mix4=0.03 mixNoise=0.30 att1=0.85 cutoff=0.58 res1=0.46 res2=0.47 "
       "filterMode=1 spacing=0.36 envAmt=0.17 eg1Attack=0.25 eg1Decay=0.55 eg1Sustain=0.35 eg1Release=0.60 eg2Attack=0.6 "
-      "eg2Sustain=0.80 eg2Release=0.60 vcaMode=1 dlyTime=0.76 dlySpacing=0.31 dlyFeedback=0.40 dlyMix=0.15 wide=0.97 "
+      "eg2Sustain=0.80 eg2Release=0.60 vcaMode=1 dlyTime=0.76 dlySpacing=0.31 dlyFeedback=0.40 dlyMix=0.15 wide=0 "
       "lfoRate=0.18 drift=0.45 kbTrack=0.55 cable=osc3Out>att1In cable=osc4Out>att1Cv cable=att1Out>mixNoiseIn"},
     { "NEBELBANK",
-      "voiceMode=4 osc1Oct=0 osc2Oct=1 osc3Oct=0 osc4Oct=2 osc1Wave=1 osc2Wave=1 osc3Wave=0 osc4Wave=0 osc2Freq=0.06 "
+      "voiceMode=3 osc1Oct=0 osc2Oct=1 osc3Oct=0 osc4Oct=2 osc1Wave=1 osc2Wave=1 osc3Wave=0 osc4Wave=0 osc2Freq=0.06 "
       "osc4Freq=0.02 mix1=0.32 mix2=0.49 mix3=0.18 mix4=0.43 cutoff=0.61 res1=0.58 res2=0.41 filterMode=1 spacing=-0.18 "
       "envAmt=0.01 eg1Attack=0.72 eg1Release=0.66 eg2Attack=0.72 eg2Sustain=0.88 eg2Release=0.66 vcaMode=1 "
-      "lfo2Rate=0.30 att3=0.35 dlyTime=0.76 dlySpacing=0.38 dlyFeedback=0.46 dlyMix=0.17 wide=0.99 lfoRate=0.18 "
+      "lfo2Rate=0.30 att3=0.35 dlyTime=0.76 dlySpacing=0.38 dlyFeedback=0.46 dlyMix=0.17 wide=0 lfoRate=0.18 "
       "drift=0.45 kbTrack=0.21 cable=osc4Out>osc1Fm cable=lfo2TriOut>att3In cable=att3Out>cutoff1In"},
     { "LATTENROST ARP",
-      "voiceMode=4 arpRate=0.78 arpDir=1 arpOct=1 osc1Oct=0 osc2Oct=1 osc1Wave=2 osc2Wave=1 osc2Freq=0.07 mix1=0.3 "
+      "volume=0.85 voiceMode=3 arpRate=0.78 arpDir=1 arpOct=1 osc1Oct=0 osc2Oct=1 osc1Wave=2 osc2Wave=1 osc2Freq=0.07 mix1=0.3 "
       "mix2=0.55 mix3=0 mix4=0 cutoff=0.469 res1=0.55 res2=0.5 filterMode=1 spacing=0.25 envAmt=0.50 eg1Attack=0.0 "
       "eg1Decay=0.38 eg1Sustain=0.15 eg1Release=0.36 eg2Attack=0.0 eg2Decay=0.45 eg2Sustain=0.5 eg2Release=0.40 "
-      "vcaMode=1 dlySync=1 dlyTime=0.76 dlySpacing=0.0 dlyFeedback=0.42 dlyMix=0.18 wide=0.8 lfoRate=0.18 drift=0.45" },
+      "vcaMode=1 dlySync=1 dlyTime=0.76 dlySpacing=0.0 dlyFeedback=0.42 dlyMix=0.18 wide=0 lfoRate=0.18 drift=0.45" },
     { "INIT",
-      "voiceMode=4 osc1Wave=1 osc2Wave=1 mix1=0.5 mix2=0 mix3=0 mix4=0 cutoff=0.6 res1=0 res2=0 filterMode=1 spacing=0 envAmt=0.25 "
+      "voiceMode=3 osc1Wave=1 osc2Wave=1 mix1=0.5 mix2=0 mix3=0 mix4=0 cutoff=0.6 res1=0 res2=0 filterMode=1 spacing=0 envAmt=0.25 "
       "eg1Sustain=0.5 eg2Sustain=0.8 dlyMix=0 wide=0" },
 };
 const int mz_npresets = (int)(sizeof(mz_presets) / sizeof(mz_presets[0]));

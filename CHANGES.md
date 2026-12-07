@@ -1,7 +1,7 @@
 # Changes
 
 ## Unreleased
-- WIDE VOICES starts at 0 (the factory sounds keep their own setting)
+- WIDE VOICES at 0 everywhere (default and factory sounds); the factory sounds play POLY 4
 - PARA modes like the hardware: each key its own oscillator with its own gate - a released key's oscillator goes quiet while others are held (no notes left ringing), free oscillators are silent, all fade together after the last key; PARAPHONIC UNISON off by default (as on the hardware)
 - the SWTDR34MZ logo on the PERFORMANCE module; the rate LEDs (arp, LFO 1 and 2, delay) beside their knobs, clear of the names
 - STUDIO VIEW: the hints sit in the free space beside the last sections (no longer over the faders), fader names keep a gap to their neighbours
