@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- ARP/SEQ switches (MODE, DIRECTION, OCT / BANK) and the horizontal switches answer exactly on the names printed under them again; a click on a lever steps to the next position
 
 ## 1.0.1
 - more punch and weight: a held bass is never stolen by a chord (POLY 4), a broad bass lift at the output, the filter growls as it is driven (each ladder stage bends a little) and keeps more of its bass at high resonance
