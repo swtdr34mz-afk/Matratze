@@ -22,6 +22,9 @@ Neuer Chat: zuerst diese Datei lesen, dann `CLAUDE.md`. Tom sagt nur „Weiter m
     Referenz ca. 41–58 / 20–29 / 21–26 / 2–4 / 0,1–0,2 %).
   - CI legt die Panel-Bilder zusätzlich auf den Branch `renders-gui-realism` (Artefakte sind vom Chat aus nicht erreichbar):
     `git fetch --depth 1 origin renders-gui-realism && git archive FETCH_HEAD | tar -x -C /tmp/r`.
+- Presets (2. Runde 7.12.): mit `tests/render_preset.c` (spielt wie die Referenzaufnahmen) gegen MATR_1/2 abgestimmt –
+  Referenz: Schwerpunkt 246–315 Hz, 90–95 % unter 550 Hz, >2,5 kHz 0,07–0,24 %, L/R 0,54. Alle 10 Presets liegen jetzt
+  bei 226–315 Hz, 85–96 %, ≤0,35 %, L/R 0,44–0,55. Die 10 Presets stehen im Menü-Ordner SIGNATURE, INIT außerhalb.
 - Gestrichen: Buchsen auf der Rückseite (Tom: brauchen wir nicht).
 
 ## Offen / nächster Schritt

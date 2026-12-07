@@ -919,8 +919,15 @@ public:
     void presetMenu()
     {
         auto &pr = panel.proc;
-        juce::PopupMenu m, user;
-        for (int i = 0; i < mz_npresets; i++) m.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + mz_presets[i].name, true, pr.currentPatch() == i);
+        juce::PopupMenu m, user, sig;
+        /* SIGNATURE first (a folder of its own), then the rest (INIT) */
+        for (int i = 0; i < mz_npresets; i++)
+            if (juce::String(mz_preset_folder(i)) == "SIGNATURE")
+                sig.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + mz_presets[i].name, true, pr.currentPatch() == i);
+        m.addSubMenu("SIGNATURE", sig, true, nullptr, pr.currentPatch() < mz_npresets && juce::String(mz_preset_folder(pr.currentPatch())) == "SIGNATURE");
+        for (int i = 0; i < mz_npresets; i++)
+            if (juce::String(mz_preset_folder(i)).isEmpty())
+                m.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + mz_presets[i].name, true, pr.currentPatch() == i);
         for (int i = mz_npresets; i < pr.numPatches(); i++) user.addItem(i + 1, pr.getProgramName(i), true, pr.currentPatch() == i);
         if (pr.numPatches() > mz_npresets) m.addSubMenu("Your presets", user);
         juce::Component::SafePointer<Header> sp(this);

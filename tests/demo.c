@@ -140,6 +140,11 @@ int main(void)
         mz_free(m);
     }
 
+    {   /* Tom, 7.12.: the factory sounds in a SIGNATURE folder at the top, INIT outside */
+        int nsig = 0;
+        for (int i = 0; i < mz_npresets; i++) nsig += strcmp(mz_preset_folder(i), "SIGNATURE") == 0;
+        check(nsig == 10 && strcmp(mz_preset_folder(0), "SIGNATURE") == 0, "presets: the 10 factory sounds in the SIGNATURE folder");
+    }
     printf("the factory sounds\n");
     for (int i = 0; i < mz_npresets; i++) {
         mz_t *m = with_preset(i);
