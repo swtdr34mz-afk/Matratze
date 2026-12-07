@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- bigger print everywhere (jack labels ~10 px, knob labels ~11 px in the standard window), long jack names squeezed to fit
 - the MATRATZE logo in the drawn style: thin outline, red and cyan lines just off register
 - every splitter has its own on/off button (lit cyan when on); off, nothing passes through it, its cables stay plugged
 - the plate lighter, matter and finer; buttons and wheels worn like the knobs; cables hang like real ones (a soft U, no kinks)

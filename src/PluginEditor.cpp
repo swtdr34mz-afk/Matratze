@@ -11,7 +11,7 @@ using juce::Colour;
 namespace art = mz_art;
 
 namespace {
-constexpr float PRINT = 1.1f;   /* the print's size, everywhere (the labels at ~9.5 px in the standard window) */
+constexpr float PRINT = 1.3f;   /* the print's size, everywhere (jack labels ~10 px, knob labels ~11 px in the standard window; Prophet-5 rule) */
 constexpr float HUB_R = 42.0f;  /* a splitter's radius */
 juce::uint32 hashOf(const char *s, float x, float y)
 {
@@ -1426,13 +1426,13 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         juce::String lab(e.label);
         if (lab.isNotEmpty()) {
             if (e.kind == JACK_OUT) {
-                float tw = textWidth(fS, lab);
+                float tw0 = textWidth(fS, lab), tw = juce::jmin(tw0, juce::jmax(48.0f, tw0 * 0.78f));
                 auto box = juce::Rectangle<float>(tw + 4.8f, fS.getAscent() * 0.72f + 4.8f).withCentre({ e.x, e.y + 18.0f });
                 g.setColour(Colour(210, 212, 214));
                 g.fillRect(box);
-                textAt(g, e.x, e.y + 18.0f, lab, fS, DARK);
+                textAt(g, e.x, e.y + 18.0f, lab, fS, DARK, 48.0f);
             } else
-                textAt(g, e.x, e.y + 18.0f, lab, fS, TXT, 56.0f);
+                textAt(g, e.x, e.y + 18.0f, lab, fS, TXT, 50.0f);
         }
         break;
     }
