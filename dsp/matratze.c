@@ -115,7 +115,8 @@ struct mz {
     double dlyLedPh;
 
     float outDcL, outDcR, outDcLx, outDcRx;
-    float safeG, hfEnv, hfLpL, hfLpR;   /* the ear guard: a peak limiter and a damper for loud, piercing highs */
+    float safeG, hfEnv, hfLpL, hfLpR;
+    float lowL, lowR, subL, subR;       /* the output's bass lift (a broad bump round 60-160 Hz) */   /* the ear guard: a peak limiter and a damper for loud, piercing highs */
 };
 
 /* ------------------------------------------------------------------------------------------------ helpers --- */
@@ -239,6 +240,7 @@ void mz_reset(mz_t *m)
     m->outDcL = m->outDcR = m->outDcLx = m->outDcRx = 0.0f;
     m->safeG = 1.0f;
     m->hfEnv = m->hfLpL = m->hfLpR = 0.0f;
+    m->lowL = m->lowR = m->subL = m->subR = 0.0f;
 }
 
 void mz_set_param(mz_t *m, int p, float v)
@@ -407,9 +409,15 @@ static void polyOn(mz_t *m, int note, int vel)
             if (!m->v[i].gate && (best < 0 || m->v[i].age < m->v[best].age)) best = i;
     }
     if (best < 0) {
-        best = 0;
-        for (int i = 1; i < n; i++)
-            if (m->v[i].age < m->v[best].age) best = i;
+        /* all voices busy: the oldest one goes - but never the lowest held note (a bass held under chords keeps
+         * sounding, as a player expects; POLY 4 with a bass and a four-note chord) */
+        int low = -1;
+        for (int i = 0; i < n; i++)
+            if (m->v[i].gate && (low < 0 || m->v[i].note < m->v[low].note)) low = i;
+        if (low >= 0 && note < m->v[low].note) low = -1;   /* (a new note below it: it becomes the bass, the old may go) */
+        for (int i = 0; i < n; i++)
+            if (i != low && (best < 0 || m->v[i].age < m->v[best].age)) best = i;
+        if (best < 0) best = 0;
     }
     voice_t *v = &m->v[best];
     for (int o = 0; o < 4; o++) v->target[o] = (float)note;
@@ -743,7 +751,7 @@ static inline float ladder(ladder_t *f, float x, float hz, float res, int hp, fl
     /* (y4 = G^4 u + G^3 S1' ...: each stage y = G x + (1 - G) s) */
     float G2 = G * G;
     float sigma = G2 * G * S1 + G2 * S2 + G * S3 + S4;
-    float comp = 1.0f + 0.35f * k;   /* a little of the bass the resonance takes */
+    float comp = 1.0f + 0.55f * k;   /* most of the bass the resonance takes comes back (a Moog ladder thins out) */
     float u = (x * comp - k * sigma) / (1.0f + k * G2 * G2);
     u = sat(u * 0.9f) * 1.11f;
     float y[4], in = u;
@@ -751,7 +759,10 @@ static inline float ladder(ladder_t *f, float x, float hz, float res, int hp, fl
         float v = (in - f->s[i]) * G;
         y[i] = v + f->s[i];
         f->s[i] = y[i] + v;
-        in = y[i];
+        /* each transistor pair bends a little when driven: the ladder growls as it gets louder, its resonance
+         * rounds off instead of whistling thin (a soft cubic between the stages) */
+        float yy = clampf(y[i], -1.5f, 1.5f);
+        in = yy - 0.12f * yy * yy * yy;
     }
     if (hp) return u - 4.0f * y[0] + 6.0f * y[1] - 4.0f * y[2] + y[3];
     return y[3];
@@ -950,7 +961,8 @@ static inline float dread(const float *b, int len, int w, float d)
 void mz_render(mz_t *m, float *outL, float *outR, int n)
 {
     const float sr = m->sr;
-    const float hfC = 1.0f - expf(-2.0f * PI_F * 5000.0f / sr);   /* (the ear guard's split, about 5 kHz) */
+    const float hfC = 1.0f - expf(-2.0f * PI_F * 5000.0f / sr);
+    const float lowC = 1.0f - expf(-2.0f * PI_F * 160.0f / sr), subC = 1.0f - expf(-2.0f * PI_F * 55.0f / sr);   /* (the ear guard's split, about 5 kHz) */
     int vm = voiceMode(m);
     if (vm != m->lastMode) {
         /* another voice mode: the notes start over */
@@ -1135,6 +1147,14 @@ void mz_render(mz_t *m, float *outL, float *outR, int n)
                 m->safeG = g;
                 oL = oR = 0.0f;
             }
+            /* the bass lifted (+4 dB round 60-160 Hz, the deepest sub left alone): the weight and punch of the
+             * hardware's output stage */
+            m->lowL += (oL - m->lowL) * lowC;
+            m->lowR += (oR - m->lowR) * lowC;
+            m->subL += (oL - m->subL) * subC;
+            m->subR += (oR - m->subR) * subC;
+            oL += 0.6f * (m->lowL - m->subL);
+            oR += 0.6f * (m->lowR - m->subR);
             /* 2. no DC, softly saturated */
             m->outDcL = oL - m->outDcLx + 0.9995f * m->outDcL;
             m->outDcLx = oL;
