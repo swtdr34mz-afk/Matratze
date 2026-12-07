@@ -115,64 +115,128 @@ Image lit(int S, F f)
 } // namespace
 
 float knobLift(float r) { return r * 0.30f; }
+juce::Point<float> knobTop(float r, juce::uint32 seed)
+{
+    /* where the knob's top sits over its foot (as knob() draws it, in the same units as r): higher or lower, a hair askew */
+    Rng R(seed);
+    float h = knobLift(r) * (0.9f + 0.2f * R.next());
+    float tx = (R.next() - 0.5f) * 0.07f * r, ty = (R.next() - 0.5f) * 0.05f * r;
+    return { tx, -h * 0.5f + ty - knobLift(r) * 0.5f };
+}
 
-Image knob(float rFull, char kind, juce::uint32 seed)
+Image knob(float rFull, char kind, juce::uint32 seed, float use)
 {
     /* a tall Moog knob seen a little from the front: glossy black fluted skirt whose side shows below its top, a
-     * narrow top ring, a big spun-aluminium cap (a pointer knob: a smaller cap) */
+     * narrow top ring, a big spun-aluminium cap (a pointer knob: a smaller cap).
+     * Eight years on stage and in the studio (use: 0 rarely touched .. 1 turned every day): each sits a little
+     * differently (pushed further down or not, a hair askew on its shaft), the flutes' crests rubbed glossy where the
+     * fingers grip, dust and grime in the grooves, the cap dulled and greasy where it is touched, fine scratches,
+     * a fingerprint; the rarely used ones dusty but crisp. */
     Rng R(seed);
     const float rr = rFull;
     const int pad = (int)(rr * 0.8f);
     const int S = (int)(2.0f * rr + 2.0f * (float)pad);
-    const float h = knobLift(rr);
+    const float h = knobLift(rr) * (0.9f + 0.2f * R.next());            /* (how far down it was pushed) */
+    const float tiltX = (R.next() - 0.5f) * 0.07f * rr;                 /* (a hair askew: the top off its foot) */
+    const float tiltY = (R.next() - 0.5f) * 0.05f * rr;
     const float nfl = kind == 'c' ? 18.0f : 14.0f;
     const float ph = R.next() * 6.28f;
     const float capr = rr * (kind == 'c' ? 0.74f : kind == 's' ? 0.42f : 0.8f);
     const float bright = 0.96f + 0.08f * R.next();
-    const float wear = R.next();
+    const float wear = juce::jlimit(0.0f, 1.0f, use * (0.75f + 0.5f * R.next()));
+    const float dust = (1.0f - use) * (0.6f + 0.4f * R.next());
     std::vector<float> rings((size_t)(capr * 2.0f) + 8);
     {
         Rng rn(seed + 77u);
         float prev = 0;
         for (auto &v : rings) { float n = (rn.next() + rn.next() + rn.next() - 1.5f) * 1.4f; v = (n + prev) * 0.5f; prev = n; }
     }
+    /* the cap's history: grease (where the thumb rests), a fingerprint, scratches (short arcs and lines) */
+    const float gx = (R.next() - 0.5f) * capr * 0.6f, gy = (R.next() - 0.3f) * capr * 0.6f, gr = capr * (0.45f + 0.3f * R.next());
+    const bool print = R.next() < 0.35f + 0.5f * use;
+    const float fx = (R.next() - 0.5f) * capr * 0.8f, fy = (R.next() - 0.5f) * capr * 0.8f;
+    struct Scratch { float x0, y0, x1, y1; };
+    std::vector<Scratch> scr;
+    int nscr = (int)(1 + use * 5.0f * R.next() + R.next() * 2.0f);
+    for (int k = 0; k < nscr; k++) {
+        float a = R.next() * 6.283f, rad = capr * (0.2f + 0.7f * R.next()), l = capr * (0.15f + 0.35f * R.next()), b = a + (R.next() - 0.5f) * 1.2f;
+        float x0 = std::cos(a) * rad, y0 = std::sin(a) * rad;
+        scr.push_back({ x0, y0, x0 + std::cos(b) * l, y0 + std::sin(b) * l });
+    }
+    auto noise = [](float x, float y, juce::uint32 sd) {   /* (smooth value noise, for grime and grease) */
+        int xi = (int)std::floor(x), yi = (int)std::floor(y);
+        float fx_ = x - (float)xi, fy_ = y - (float)yi;
+        auto hs = [sd](int a, int b) { juce::uint32 h_ = (juce::uint32)a * 374761393u + (juce::uint32)b * 668265263u + sd * 2246822519u; h_ = (h_ ^ (h_ >> 13)) * 1274126177u; return (float)((h_ ^ (h_ >> 16)) & 0xffff) / 65535.0f; };
+        fx_ = fx_ * fx_ * (3 - 2 * fx_); fy_ = fy_ * fy_ * (3 - 2 * fy_);
+        float a = hs(xi, yi), b = hs(xi + 1, yi), c = hs(xi, yi + 1), d = hs(xi + 1, yi + 1);
+        return a + (b - a) * fx_ + (c - a) * fy_ + (a - b - c + d) * fx_ * fy_;
+    };
+    const float ns = 6.0f / rr;   /* (grime's grain: a few blotches a knob) */
     return lit(S, [&](float dx, float dy, float &cr, float &cg, float &cb, float &body, float &sh) {
-        const float ty = dy + h * 0.5f;
-        const float td = std::hypot(dx, ty), tth = std::atan2(ty, dx);
+        const float tdx = dx - tiltX;
+        const float ty = dy + h * 0.5f - tiltY;
+        const float td = std::hypot(tdx, ty), tth = std::atan2(ty, tdx);
         const float rtop = rr * 0.95f * (1.0f + 0.045f * std::abs(std::cos(tth * nfl * 0.5f + ph)) - 0.03f);
         const bool top = td <= rtop;
         const float footy = h * 0.5f + std::sqrt(juce::jmax(0.0f, rr * rr - dx * dx));
-        const bool side = !top && std::abs(dx) < rr && dy < footy && dy > -h * 0.5f;
-        float v = 0;
+        const bool side = !top && std::abs(dx) < rr && dy < footy && dy > -h * 0.5f + tiltY;
+        float v = 0, tintR = 1.0f, tintB = 1.03f;
         if (side) {
             float a = std::asin(juce::jlimit(-1.0f, 1.0f, dx / rr));
-            V3 n = nrm(std::sin(a) - 0.6f * std::sin(a * nfl * 0.5f + ph), 0.25f, std::cos(a));
+            float flute = std::sin(a * nfl * 0.5f + ph);
+            V3 n = nrm(std::sin(a) - 0.6f * flute, 0.25f, std::cos(a));
             float sd = juce::jmax(0.0f, dot3(n, LMP)), shh = juce::jmax(0.0f, dot3(n, HV));
-            v = 0.03f + 0.05f * sd + 0.8f * std::pow(shh, 18.0f) + 0.06f * std::pow(shh, 4.0f);
+            /* crests rubbed glossy by the fingers; grime and dust settled in the grooves, more toward the foot */
+            float crest = clamp01(std::cos(a * nfl * 0.5f + ph) * 1.5f);
+            float low = smoothstep(-h * 0.5f, footy, dy);
+            float grime = clamp01(1.0f - crest) * (0.35f * dust + 0.15f * wear) * (0.4f + 0.6f * low) * (0.6f + 0.8f * noise(dx * ns, dy * ns, seed));
+            v = 0.03f + 0.05f * sd + (0.7f + 0.5f * wear * crest) * std::pow(shh, 18.0f - 6.0f * wear * crest) + 0.06f * std::pow(shh, 4.0f);
             v *= 0.75f + 0.25f * smoothstep(footy, -h * 0.5f, dy);
+            v = v * (1.0f - grime) + grime * 0.16f;
+            tintR = 1.0f + grime * 0.08f;
         } else if (top && td > capr) {
             float tt = clamp01((td - capr) / (rr * 0.96f - capr));
-            float ux = dx / (td + 1e-6f), uy = ty / (td + 1e-6f);
+            float ux = tdx / (td + 1e-6f), uy = ty / (td + 1e-6f);
             float fl = -std::sin(tth * nfl + ph) * 0.4f * tt;
             V3 n = nrm(ux * (0.25f + 0.9f * tt * tt) - uy * fl, uy * (0.25f + 0.9f * tt * tt) + ux * fl, 1.0f);
             float rd = juce::jmax(0.0f, dot3(n, LMP)), rh = juce::jmax(0.0f, dot3(n, HV));
-            v = 0.035f + 0.05f * rd + 0.7f * std::pow(rh, 40.0f) + 0.08f * std::pow(rh, 6.0f) + envRefl(n) * 0.02f + 0.02f * wear * tt;
+            /* the top ring: polished smooth by thumbs on the used ones, dust in the flutes' ends on the others */
+            float valley = clamp01(-std::cos(tth * nfl + ph)) * tt;
+            v = 0.035f + 0.05f * rd + (0.7f + 0.4f * wear) * std::pow(rh, 40.0f - 15.0f * wear) + 0.08f * std::pow(rh, 6.0f) + envRefl(n) * 0.02f;
+            float dg = valley * dust * 0.5f * (0.5f + noise(tdx * ns * 2, ty * ns * 2, seed + 3));
+            v = v * (1 - dg) + dg * 0.2f;
         } else if (top) {
             float t_ = td / capr, chamf = smoothstep(0.9f, 0.99f, t_);
-            float ux = dx / (td + 1e-6f), uy = ty / (td + 1e-6f);
+            float ux = tdx / (td + 1e-6f), uy = ty / (td + 1e-6f);
             V3 n = nrm(ux * 0.85f * chamf, uy * 0.85f * chamf, 1.0f);
             float thh = -uy * HV.x + ux * HV.y;
             float s_ = std::sqrt(clamp01(1.0f - thh * thh));
             float ringv = rings[(size_t)juce::jlimit(0, (int)rings.size() - 1, (int)(td * 2.0f))] * 0.014f;
-            float litv = juce::jlimit(-1.0f, 1.0f, -(dx * HV.x + ty * HV.y) / capr);
+            float litv = juce::jlimit(-1.0f, 1.0f, -(tdx * HV.x + ty * HV.y) / capr);
             float cd = juce::jmax(0.0f, dot3(n, LMP));
-            float al = 0.5f + 0.1f * cd + 0.38f * std::pow(s_, 40.0f) + 0.12f * std::pow(s_, 5.0f) + ringv - 0.06f * t_ + 0.12f * litv;
-            float chs = std::pow(juce::jmax(0.0f, dot3(n, HV)), 25.0f);
-            v = (al * (1 - chamf) + chamf * (0.22f + 0.9f * chs)) * bright;
+            /* grease where it is touched: the brushed sheen blurred, a dull haze over it */
+            float gd = std::hypot(tdx - gx, ty - gy) / gr;
+            float grease = wear * clamp01(1.0f - gd) * (0.55f + 0.45f * noise(tdx * ns * 3, ty * ns * 3, seed + 9));
+            float aniso = std::pow(s_, 40.0f - 30.0f * grease);
+            float al = 0.5f + 0.1f * cd + (0.38f - 0.18f * grease) * aniso + 0.12f * std::pow(s_, 5.0f) + ringv - 0.06f * t_ + 0.12f * litv + 0.05f * grease;
+            if (print) {   /* a fingerprint's ridges, faint */
+                float pd = std::hypot(tdx - fx, (ty - fy) * 1.25f);
+                float pm = clamp01(1.0f - pd / (capr * 0.42f));
+                al += pm * pm * 0.05f * std::sin(pd * 2.2f * 25.0f / rr) * (0.4f + wear);
+            }
+            for (auto &k : scr) {   /* scratches catch the lamp */
+                float vx = k.x1 - k.x0, vy = k.y1 - k.y0, l2 = vx * vx + vy * vy;
+                float u = juce::jlimit(0.0f, 1.0f, ((tdx - k.x0) * vx + (ty - k.y0) * vy) / (l2 + 1e-6f));
+                float dd = std::hypot(tdx - (k.x0 + vx * u), ty - (k.y0 + vy * u));
+                if (dd < 0.6f) al += (0.6f - dd) * 0.18f * (0.5f + 0.5f * std::abs(vx * HV.y - vy * HV.x) / std::sqrt(l2 + 1e-6f));
+            }
+            float chs = std::pow(juce::jmax(0.0f, dot3(n, HV)), 25.0f - 10.0f * wear);   /* (the bevel's edge worn round on used ones) */
+            v = (al * (1 - chamf) + chamf * (0.22f + 0.9f * chs)) * bright * (1.0f - 0.08f * dust);
+            tintR = 1.0f + 0.03f * grease;
+            tintB = 1.03f - 0.03f * grease;
         }
-        cr = v; cg = v * 1.01f; cb = v * 1.03f;
+        cr = v * tintR; cg = v * 1.01f; cb = v * tintB;
         body = (top || side) ? 1.0f : 0.0f;
-        /* shadow on the panel: soft and long down right; a contact shadow round the foot */
         float sdist = std::hypot(dx - rr * 0.2f, dy - h * 0.5f - rr * 0.25f);
         float s1 = std::pow(clamp01(1.0f - (sdist - rr * 0.8f) / (rr * 0.7f)), 1.5f) * 0.6f;
         float cdist = std::hypot(dx, (dy - h * 0.5f) / 0.95f);

@@ -21,6 +21,16 @@ juce::uint32 hashOf(const char *s, float x, float y)
     h ^= (juce::uint32)(y * 7.0f) * 40503u;
     return h;
 }
+/* how much each control was turned over eight years (the wear it shows) */
+float useOf(const char *id)
+{
+    static const char *const hot[] = { "cutoff", "res1", "res2", "envAmt", "volume", "glide", "mix1", "mix2", "dlyMix", "dlyFeedback", "dlyTime", "lfoRate", "spacing", "wide", "eg2Release", "eg2Attack", "eg1Decay", "pitchAmt" };
+    static const char *const cold[] = { "kbTrack", "pitchAssign", "splitLevel", "att3", "lfo2Rate", "osc4Freq", "mixNoise", "cutoffAmt" };
+    juce::String s(id);
+    for (auto *h : hot) if (s == h) return 0.85f;
+    for (auto *c : cold) if (s == c) return 0.08f;
+    return 0.35f;
+}
 juce::StringArray options(const Element &e) { return juce::StringArray::fromTokens(e.options, "|", ""); }
 juce::Point<float> hubJackOffset(int k)
 {
@@ -105,7 +115,7 @@ public:
     {
         /* the white dot on the knob's top ring (the top drawn higher than the foot: the knob's height) */
         const float rr = r * 0.92f;
-        auto c = getLocalBounds().toFloat().getCentre().translated(0.0f, -mz_art::knobLift(rr));
+        auto c = getLocalBounds().toFloat().getCentre() + mz_art::knobTop(rr, 100u + (juce::uint32)element);
         float a = juce::degreesToRadians(135.0f + 270.0f * juce::jlimit(0.0f, 1.0f, norm(param, value())));
         float capr = rr * (kind == 'c' ? 0.74f : 0.8f);
         float pr = (capr + rr * 0.93f) * 0.5f;
@@ -175,7 +185,7 @@ public:
         float a = angs[(size_t)i];
         /* the pointer: a white line on the black skirt's top, from the small cap out to the rim */
         const float rr = r * 0.92f;
-        auto tc = c.translated(0.0f, -mz_art::knobLift(rr));
+        auto tc = c + mz_art::knobTop(rr, 100u + (juce::uint32)element);
         juce::Point<float> u(std::cos(a), std::sin(a));
         juce::Path p;
         p.startNewSubPath(tc + u * rr * 0.46f);
@@ -434,22 +444,44 @@ public:
     float capY() const { const auto &x = el(); return x.y + 115.0f - 230.0f * juce::jlimit(0.0f, 1.0f, value()) - (float)getY(); }
     void paint(juce::Graphics &g) override
     {
-        float cx = el().x - (float)getX(), fy = capY();
+        /* a fader cap after eight years: not quite square on its stem (a little to one side, turned a hair), its top
+         * edge rubbed bright where the fingers push it, the line's paint worn thin in the middle, a nick in a corner */
+        juce::Random rnd((juce::int64)hashOf(el().id, el().x, el().y));
+        const float off = (rnd.nextFloat() - 0.5f) * 2.4f, rot = (rnd.nextFloat() - 0.5f) * 0.035f, use = useOf(el().id);
+        float cx = el().x - (float)getX() + off, fy = capY();
         const float cw = 22.0f, ch = 30.0f;
+        juce::Graphics::ScopedSaveState st(g);
+        g.addTransform(juce::AffineTransform::rotation(rot, cx, fy));
         g.setColour(Colour(0x6e000000));
-        g.fillRect(cx - cw + 4.0f, fy - ch / 2 + 6.0f, cw * 2 + 2.0f, ch + 2.0f);
-        juce::ColourGradient body(Colour(48, 48, 52), cx, fy - ch / 2, Colour(16, 16, 18), cx, fy + ch / 2, false);
+        g.fillRoundedRectangle(cx - cw + 4.0f, fy - ch / 2 + 6.0f, cw * 2 + 2.0f, ch + 2.0f, 3.0f);
+        g.setColour(Colour(0x40000000));
+        g.fillRoundedRectangle(cx - cw + 7.0f, fy - ch / 2 + 10.0f, cw * 2 + 4.0f, ch + 4.0f, 5.0f);
+        juce::ColourGradient body(Colour(48, 48, 52), cx, fy - ch / 2, Colour(14, 14, 16), cx, fy + ch / 2, false);
+        body.addColour(0.12, Colour(36, 36, 39));
         g.setGradientFill(body);
-        g.fillRoundedRectangle(cx - cw, fy - ch / 2, cw * 2, ch, 1.5f);
-        g.setColour(Colour(70, 70, 74));
-        g.fillRect(cx - cw, fy - ch / 2, cw * 2, 4.0f);
+        g.fillRoundedRectangle(cx - cw, fy - ch / 2, cw * 2, ch, 1.8f);
+        /* its top face: a little brighter where rubbed (more on the used ones), grime in the corners */
+        juce::ColourGradient topf(Colour(78, 78, 82).brighter(0.35f * use), cx - cw * 0.2f, fy - ch / 2, Colour(52, 52, 56), cx + cw, fy - ch / 2 + 4.0f, false);
+        g.setGradientFill(topf);
+        g.fillRect(cx - cw + 0.8f, fy - ch / 2, cw * 2 - 1.6f, 4.2f);
+        g.setColour(Colour(0x30ffffff).withMultipliedAlpha(0.5f + use));
+        g.drawLine(cx - cw + 2.0f, fy - ch / 2 + 0.6f, cx + cw - 2.0f, fy - ch / 2 + 0.6f, 0.7f);
         g.setColour(Colour(60, 60, 64));
-        g.drawRoundedRectangle(cx - cw, fy - ch / 2, cw * 2, ch, 1.5f, 0.8f);
-        g.setColour(Colour(225, 225, 225));
-        g.fillRect(cx - cw + 3.0f, fy - 0.75f, cw * 2 - 6.0f, 1.5f);
-        /* a cap's worn corner */
-        g.setColour(Colour(0x22ffffff));
-        g.fillRect(cx + cw - 5.0f, fy + ch / 2 - 3.0f, 4.0f, 2.0f);
+        g.drawRoundedRectangle(cx - cw, fy - ch / 2, cw * 2, ch, 1.8f, 0.8f);
+        /* the line: its paint worn where the finger lands */
+        for (int k = 0; k < 12; k++) {
+            float x0 = cx - cw + 3.0f + (cw * 2 - 6.0f) * (float)k / 12.0f, x1 = x0 + (cw * 2 - 6.0f) / 12.0f;
+            float mid = 1.0f - std::abs(((x0 + x1) * 0.5f - cx) / cw);
+            float a = 1.0f - use * 0.55f * mid * (0.6f + 0.4f * rnd.nextFloat());
+            g.setColour(Colour(232, 232, 226).withAlpha(a));
+            g.fillRect(x0, fy - 0.75f, x1 - x0 + 0.1f, 1.5f);
+        }
+        /* a nick in one corner, dust in the grooves along its sides */
+        float nx = rnd.nextBool() ? cx + cw - 4.0f : cx - cw + 1.0f;
+        g.setColour(Colour(0x40ffffff));
+        g.fillRect(nx, fy + ch / 2 - 3.0f, 3.0f, 1.6f);
+        g.setColour(Colour(0x22c8c4b8).withMultipliedAlpha(1.0f - use * 0.6f));
+        g.drawLine(cx - cw + 0.6f, fy - ch / 2 + 5.0f, cx - cw + 0.6f, fy + ch / 2 - 2.0f, 0.8f);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -1367,7 +1399,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
     case KNOB: case KNOB_BIP: case KNOB_CUT: {
         float r = e.size;
         char k = e.kind == KNOB_CUT ? 'c' : 'k';
-        drawCentred(g, cache.get("knob" + ds + "_" + juce::String(seed) + k, [&] { return knob(r * 0.92f * d, k, seed); }), e.x, e.y - knobLift(r * 0.92f) * 0.5f, d);
+        drawCentred(g, cache.get("knob" + ds + "_" + juce::String(seed) + k, [&] { return knob(r * 0.92f * d, k, seed, useOf(e.id)); }), e.x, e.y - knobLift(r * 0.92f) * 0.5f, d);
         ticks(e.x, e.y, r, e.kind == KNOB_CUT ? 31 : 11);
         if (e.kind == KNOB_BIP) {
             float rr = r * 1.55f;
@@ -1397,7 +1429,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
     }
     case SELECTOR: case SELECTOR_VOICES: {
         float r = e.size;
-        drawCentred(g, cache.get("sel" + ds + "_" + juce::String(seed), [&] { return knob(r * 0.92f * d, 's', seed); }), e.x, e.y - knobLift(r * 0.92f) * 0.5f, d);
+        drawCentred(g, cache.get("sel" + ds + "_" + juce::String(seed), [&] { return knob(r * 0.92f * d, 's', seed, useOf(e.id)); }), e.x, e.y - knobLift(r * 0.92f) * 0.5f, d);
         auto opts = options(e);
         int n = opts.size();
         float span = n == 4 ? 100.0f : 150.0f;
