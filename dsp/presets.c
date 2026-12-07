@@ -74,7 +74,7 @@ const mz_preset mz_presets[] = {
 };
 const int mz_npresets = (int)(sizeof(mz_presets) / sizeof(mz_presets[0]));
 
-/* the factory sounds sit in the SIGNATURE folder at the top of the menu (Tom, 7.12.); INIT stays outside */
+/* the factory sounds sit in the SIGNATURE folder at the top of the menu (7.12.); INIT stays outside */
 const char *mz_preset_folder(int i)
 {
     return (i >= 0 && i < mz_npresets && strcmp(mz_presets[i].name, "INIT") != 0) ? "SIGNATURE" : "";

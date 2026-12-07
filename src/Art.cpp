@@ -373,7 +373,7 @@ Image button(float w, bool lit, juce::uint32 seed)
 {
     Rng R(seed);
     const float age = 0.9f + 0.12f * R.next();   /* (each cap a little differently worn) */
-    /* eight years of use (Tom, 7.12.): the rubber's grain, the middle polished smooth where the finger lands (a little
+    /* eight years of use (7.12.): the rubber's grain, the middle polished smooth where the finger lands (a little
      * off centre, each cap elsewhere), grime in the edge's crease, the colour a touch faded on some */
     const float px = (R.next() - 0.5f) * w * 0.18f, py = (R.next() - 0.5f) * w * 0.18f, grime = 0.6f + 0.6f * R.next();
     const float fade = 0.9f + 0.1f * R.next();
@@ -695,7 +695,7 @@ void plug(juce::Graphics &g, juce::Point<float> p, Colour c)
  * the hanging arc - one smooth line, no corner where boot and cable meet */
 static std::vector<juce::Point<float>> cablePath(juce::Point<float> a, juce::Point<float> b, float sag, int &bootN)
 {
-    /* a real cable (Tom, 7.12.: the old curve ran straight down with a kink): a chain of short links with a little
+    /* a real cable (7.12.: the old curve ran straight down with a kink): a chain of short links with a little
      * stiffness, pinned at both plugs, hanging under gravity - its slack falls to the lowest place, a cable between a
      * jack above and one below sags past the lower plug and comes up into it in a soft U. The boots leave the plugs
      * downward, toward the cable. Same inputs, same shape (it starts from the same guess every time). */

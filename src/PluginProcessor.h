@@ -59,7 +59,7 @@ public:
 
     /* the patch: cables between nodes (jacks, splitters' jacks) and the splitters' places on the panel */
     struct Cable { int a, b, colour; };
-    struct Hub { int id; float x, y; bool on = true; };   /* on: its button (Tom, 7.12.) - off, nothing passes */
+    struct Hub { int id; float x, y; bool on = true; };   /* on: its button (7.12.) - off, nothing passes */
     std::vector<Cable> cables;          /* (message thread) */
     std::vector<Hub> hubs;
     std::atomic<int> patchVersion{ 0 }; /* (changes: the panel repaints) */

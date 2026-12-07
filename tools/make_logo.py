@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MATRATZE's logo on the panel, drawn like Tom's reference picture: black ink outlines with the red and cyan passes
+"""MATRATZE's logo on the panel, drawn like the reference picture: black ink outlines with the red and cyan passes
 a little off register, dense coloured linework inside the letters, blue and red hair rising from their tops, a few
 red threads hanging down. Transparent, at 4 pixels a panel unit:  python3 tools/make_logo.py  ->  assets/logo.png"""
 import math, os, random

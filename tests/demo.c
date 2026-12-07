@@ -141,7 +141,7 @@ int main(void)
         mz_free(m);
     }
 
-    {   /* Tom, 7.12.: the factory sounds in a SIGNATURE folder at the top, INIT outside */
+    {   /* 7.12.: the factory sounds in a SIGNATURE folder at the top, INIT outside */
         int nsig = 0;
         for (int i = 0; i < mz_npresets; i++) nsig += strcmp(mz_preset_folder(i), "SIGNATURE") == 0;
         check(nsig == 10 && strcmp(mz_preset_folder(0), "SIGNATURE") == 0, "presets: the 10 factory sounds in the SIGNATURE folder");
@@ -173,10 +173,10 @@ int main(void)
         snprintf(what, sizeof(what), "%s: silent by itself, sounds when played, clean", mz_presets[i].name);
         check(idle < 1e-5f && lv > 0.02f && pk < 0.99f && allFinite(l, N) && allFinite(r, N), what);
         if (strcmp(mz_presets[i].name, "INIT") != 0) {
-            snprintf(what, sizeof(what), "%s: as dark as Tom's reference takes (MATR_1/2: 3.3 %% above 4 kHz by this measure), wide", mz_presets[i].name);
+            snprintf(what, sizeof(what), "%s: as dark as the reference takes (MATR_1/2: 3.3 %% above 4 kHz by this measure), wide", mz_presets[i].name);
             check(hf < 0.035f && c < 0.9f, what);
         }
-        if (strcmp(mz_presets[i].name, "BETTKANTE BASS") == 0)   /* Tom, 7.12.: the bass was too narrow */
+        if (strcmp(mz_presets[i].name, "BETTKANTE BASS") == 0)   /* 7.12.: the bass was too narrow */
             check(c < 0.7f, "BETTKANTE BASS: wide, not a mono bass in the middle");
         mz_free(m);
     }

@@ -204,7 +204,7 @@ def plate(scale, path):
     img = Image.fromarray(np.clip(case * L[..., None], 0, 255).astype(np.uint8)).convert('RGBA')
     px0, py0, px1, py1 = PX0 * s, PY0 * s, PX1 * s, PY1 * s
     pw, ph = int(px1 - px0), int(py1 - py0)
-    # Tom, 7.12.: the plate lighter, matter and finer - a fine powder-coat grain, no blotches, the lamp only a soft glow
+    # 7.12.: the plate lighter, matter and finer - a fine powder-coat grain, no blotches, the lamp only a soft glow
     rng = np.random.default_rng(11)
     n = rng.normal(0, 1, (ph, pw)).astype(np.float32)
     soft = np.array(Image.fromarray(((n * 20) + 128).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8 * s)), np.float32) - 128

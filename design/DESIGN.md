@@ -1,7 +1,7 @@
-# MATRATZE – Bauauftrag 1.0 (abgestimmt mit Tom am 6.12.2026)
+# MATRATZE – Bauauftrag 1.0 (abgestimmt am 6.12.2026)
 
 Release: **Mo 7.12.2026, 18:00**. Semi-modularer Synth "in the spirit of the Moog Matriarch", Desktop-Modul (keine Klaviatur).
-Grundlage: Matriarch-Handbuch (Signalfluss, alle 90 Patchpunkte, Normalisierungen, Global Settings), Toms Fotos, Tests (SOS, Amazona, Bonedo, CDM).
+Grundlage: Matriarch-Handbuch (Signalfluss, alle 90 Patchpunkte, Normalisierungen, Global Settings), Fotos vom Original, Tests (SOS, Amazona, Bonedo, CDM).
 Plugin-Standard (Skill `swtdr34mz-plugin-standard`) gilt vollständig.
 
 ## GUI (abgesegnet: `MATRATZE-Vorschau.jpg`, Renderer `render.py` Variante C, Splitter mit `SPLIT=1`)
@@ -31,6 +31,6 @@ Plugin-Standard (Skill `swtdr34mz-plugin-standard`) gilt vollständig.
 - NICHT in 1.0: Morph, Motion Seq, Ext In, Mod Matrix. Später (Wochenplan 16.12.): Federhall + Blackhole-artiger Hall.
 
 ## 10 Presets
-Tief, dunkel, breit wie Toms Referenzaufnahmen (Grundton 43–55 Hz, L/R-Korrelation ~0.5–0.65, kaum Energie über 4 kHz, gleichmäßig fließend):
+Tief, dunkel, breit wie die Referenzaufnahmen (Grundton 43–55 Hz, L/R-Korrelation ~0.5–0.65, kaum Energie über 4 kHz, gleichmäßig fließend):
 Stereo-Filter mit SPACING, SPLIT-VCA, Delay mit Spacing und wenig Mix. Kein Preset klingt von selbst (DRONE/HOLD aus). Erstes Preset: "DEEP MATRON".
 Keine Herstellerpresets/-samples, keine Moog-Fotos ins Repo.

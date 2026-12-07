@@ -550,7 +550,7 @@ public:
         float v = pitch ? pos() : pos() * 2.0f - 1.0f;
         float shift = v * 26.0f;
         const float ww = 14.0f;
-        /* eight years of use (Tom, 7.12.): the white plastic a little yellowed, every rib slightly different, grime in
+        /* eight years of use (7.12.): the white plastic a little yellowed, every rib slightly different, grime in
          * the grooves (more towards the ends, where the thumb doesn't reach), the middle rubbed smooth and glossy */
         const float base = std::floor((shift + 1000.0f) / 5.0f);
         for (float yy = wt + 6.0f - 10.0f + std::fmod(shift + 1000.0f, 5.0f); yy < wb; yy += 5.0f) {
@@ -840,7 +840,7 @@ public:
         bool shown = panel.proc.cablesShown.load();
         for (auto &k : panel.proc.cables) {
             auto a = panel.nodePos(k.a), b = panel.nodePos(k.b);
-            float sag = juce::jlimit(12.0f, 120.0f, 10.0f + a.getDistanceFrom(b) * 0.15f);   /* long cables hang, not too far (Tom, 7.12.) */
+            float sag = juce::jlimit(12.0f, 120.0f, 10.0f + a.getDistanceFrom(b) * 0.15f);   /* long cables hang, not too far (7.12.) */
             art::cable(g, a, b, art::cableColour(k.colour), sag, shown);
         }
         if (panel.dragFrom >= 0) {

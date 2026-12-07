@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MATRATZE) */
-/* A preset played like Tom's reference takes (tools for tuning the sound against them):
+/* A preset played like the reference takes (tools for tuning the sound against them):
  *   render_preset <preset index> "<extra id=value ...>" <out.wav> [seconds]
  * A low root (F1) held under slow chords moving in the low mids (A2 .. D4), overlapping, legato. */
 #include "../dsp/matratze.h"
