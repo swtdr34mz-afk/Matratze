@@ -170,6 +170,8 @@ int main(void)
             snprintf(what, sizeof(what), "%s: as dark as Tom's reference takes (MATR_1/2: 3.3 %% above 4 kHz by this measure), wide", mz_presets[i].name);
             check(hf < 0.035f && c < 0.9f, what);
         }
+        if (strcmp(mz_presets[i].name, "BETTKANTE BASS") == 0)   /* Tom, 7.12.: the bass was too narrow */
+            check(c < 0.7f, "BETTKANTE BASS: wide, not a mono bass in the middle");
         mz_free(m);
     }
 

@@ -361,10 +361,22 @@ Image jack(float rr, juce::uint32 seed)
     });
 }
 
+/* a grain per pixel, -1..1 (the same for the same pixel and seed) */
+static float grain(float x, float y, juce::uint32 seed)
+{
+    juce::uint32 h = (juce::uint32)(int)std::floor(x) * 73856093u ^ (juce::uint32)(int)std::floor(y) * 19349663u ^ seed * 83492791u;
+    h ^= h >> 13; h *= 0x5bd1e995u; h ^= h >> 15;
+    return (float)(h & 0xffffu) / 32767.5f - 1.0f;
+}
+
 Image button(float w, bool lit, juce::uint32 seed)
 {
     Rng R(seed);
     const float age = 0.9f + 0.12f * R.next();   /* (each cap a little differently worn) */
+    /* eight years of use (Tom, 7.12.): the rubber's grain, the middle polished smooth where the finger lands (a little
+     * off centre, each cap elsewhere), grime in the edge's crease, the colour a touch faded on some */
+    const float px = (R.next() - 0.5f) * w * 0.18f, py = (R.next() - 0.5f) * w * 0.18f, grime = 0.6f + 0.6f * R.next();
+    const float fade = 0.9f + 0.1f * R.next();
     const int pad = (int)(w * 0.35f);
     const int S = (int)(w + 2.0f * (float)pad);
     const float hw = w * 0.5f, rr = w * 0.16f;
@@ -381,7 +393,12 @@ Image button(float w, bool lit, juce::uint32 seed)
         float dimple = 1.0f - 0.12f * std::exp(-(std::pow(dx - LX * hw * 0.1f, 2.0f) + std::pow(dy - LY * hw * 0.1f, 2.0f)) / std::pow(hw * 0.45f, 2.0f)) * ((dx * LX + dy * LY) < 0 ? 1.0f : 0.0f);
         float edge = clamp01(-sdf / (w * 0.07f));
         float s = shade * dimple * (0.72f + 0.28f * edge);
-        cr = 40.0f * k * s; cg = 225.0f * k * s; cb = 235.0f * k * s;
+        s *= 1.0f + 0.05f * grain(dx, dy, seed) + 0.03f * grain(dx * 0.35f, dy * 0.35f, seed + 7u);
+        float crease = clamp01(1.0f - (-sdf) / (w * 0.10f)) * clamp01(-sdf / (w * 0.02f));
+        s *= 1.0f - 0.22f * grime * crease;
+        float polish = std::exp(-(std::pow(dx - px, 2.0f) + std::pow(dy - py, 2.0f)) / std::pow(hw * 0.42f, 2.0f)) * clamp01(-sdf / (w * 0.08f));
+        cr = 40.0f * k * s * fade + 60.0f * k * (1.0f - fade); cg = 225.0f * k * s * fade; cb = 235.0f * k * s * fade;
+        cr += 26.0f * polish * age; cg += 30.0f * polish * age; cb += 30.0f * polish * age;
         if (lit) {
             float h = 255.0f * 0.15f * std::exp(-std::pow(dd / 0.55f, 2.0f));
             cr = cr * 0.85f + h; cg = cg * 0.85f + h; cb = cb * 0.85f + h;

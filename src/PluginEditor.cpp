@@ -526,14 +526,33 @@ public:
         float v = pitch ? pos() : pos() * 2.0f - 1.0f;
         float shift = v * 26.0f;
         const float ww = 14.0f;
+        /* eight years of use (Tom, 7.12.): the white plastic a little yellowed, every rib slightly different, grime in
+         * the grooves (more towards the ends, where the thumb doesn't reach), the middle rubbed smooth and glossy */
+        const float base = std::floor((shift + 1000.0f) / 5.0f);
         for (float yy = wt + 6.0f - 10.0f + std::fmod(shift + 1000.0f, 5.0f); yy < wb; yy += 5.0f) {
             float cy = (yy - (wt + wb) / 2) / ((wb - wt) / 2);
-            float lv = 235.0f - 90.0f * std::pow(std::abs(cy), 1.5f);
-            g.setColour(Colour::fromRGB((juce::uint8)lv, (juce::uint8)lv, (juce::uint8)(lv - 4)));
+            int rib = (int)(base - std::floor((yy - wt) / 5.0f));
+            juce::Random rr((juce::int64)(rib * 7919 + (pitch ? 13 : 29)));
+            float var = (rr.nextFloat() - 0.5f) * 12.0f;
+            float lv = 228.0f - 88.0f * std::pow(std::abs(cy), 1.5f) + var;
+            float rub = std::exp(-cy * cy / 0.12f) * 10.0f;
+            g.setColour(Colour::fromRGB((juce::uint8)juce::jlimit(0.0f, 255.0f, lv + rub), (juce::uint8)juce::jlimit(0.0f, 255.0f, lv - 2.0f + rub),
+                                        (juce::uint8)juce::jlimit(0.0f, 255.0f, lv - 14.0f + rub * 0.6f)));
             g.fillRect(wx - ww, yy, ww * 2, 3.0f);
-            g.setColour(Colour::fromRGB((juce::uint8)(lv - 70), (juce::uint8)(lv - 70), (juce::uint8)(lv - 72)));
+            float dirt = 0.35f + 0.65f * std::pow(std::abs(cy), 1.2f);
+            float dv = (lv - 70.0f) * (1.0f - 0.35f * dirt);
+            g.setColour(Colour::fromRGB((juce::uint8)juce::jlimit(0.0f, 255.0f, dv), (juce::uint8)juce::jlimit(0.0f, 255.0f, dv - 3.0f), (juce::uint8)juce::jlimit(0.0f, 255.0f, dv - 9.0f)));
             g.fillRect(wx - ww, yy + 3.0f, ww * 2, 1.0f);
+            if (rr.nextFloat() < 0.25f) {   /* a fleck of dirt caught in the groove */
+                g.setColour(Colour(0x5a1c1a16));
+                g.fillRect(wx - ww + rr.nextFloat() * (ww * 2 - 3.0f), yy + 2.6f, 1.5f + rr.nextFloat() * 2.0f, 1.2f);
+            }
         }
+        /* a soft sheen down the rubbed middle */
+        juce::ColourGradient gloss(Colour(0x00ffffff), wx - ww, 0, Colour(0x00ffffff), wx + ww, 0, false);
+        gloss.addColour(0.35, Colour(0x1cffffff));
+        g.setGradientFill(gloss);
+        g.fillRect(wx - ww, (wt + wb) / 2 - (wb - wt) * 0.18f, ww * 2, (wb - wt) * 0.36f);
         /* the marker groove, where the wheel stands */
         float my = (wt + wb) / 2 - v * (wb - wt) * 0.38f;
         g.setColour(Colour(0xcc101012));
@@ -785,7 +804,7 @@ public:
         bool shown = panel.proc.cablesShown.load();
         for (auto &k : panel.proc.cables) {
             auto a = panel.nodePos(k.a), b = panel.nodePos(k.b);
-            float sag = juce::jlimit(10.0f, 70.0f, a.getDistanceFrom(b) * 0.18f);
+            float sag = juce::jlimit(12.0f, 230.0f, 10.0f + a.getDistanceFrom(b) * 0.30f);   /* long cables hang (Tom, 7.12.) */
             art::cable(g, a, b, art::cableColour(k.colour), sag, shown);
         }
         if (panel.dragFrom >= 0) {

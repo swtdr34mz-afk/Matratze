@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- the plate lighter, matter and finer; buttons and wheels worn like the knobs; long cables hang
+- presets: more body in the low mids, less top (DEEP MATRON, KOPFKISSEN, TIEFSCHLAF SPLIT, RING DER NACHT), BETTKANTE BASS wide
 
 ## 1.0.0
 - MATRATZE 1.0: a semi-modular para / poly synth in the spirit of the Moog Matriarch, as a desktop module

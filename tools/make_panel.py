@@ -204,8 +204,12 @@ def plate(scale, path):
     img = Image.fromarray(np.clip(case * L[..., None], 0, 255).astype(np.uint8)).convert('RGBA')
     px0, py0, px1, py1 = PX0 * s, PY0 * s, PX1 * s, PY1 * s
     pw, ph = int(px1 - px0), int(py1 - py0)
-    tex = R.panel_texture(pw, ph, (52, 53, 56), 11)
-    LL = R.lamp(pw, ph, pw * 0.3, ph * 0.05, pw * 0.42, 0.22)
+    # Tom, 7.12.: the plate lighter, matter and finer - a fine powder-coat grain, no blotches, the lamp only a soft glow
+    rng = np.random.default_rng(11)
+    n = rng.normal(0, 1, (ph, pw)).astype(np.float32)
+    soft = np.array(Image.fromarray(((n * 20) + 128).clip(0, 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8 * s)), np.float32) - 128
+    tex = np.array((64, 65, 68), np.float32)[None, None, :] + (n * 1.6 + soft * 0.18)[..., None]
+    LL = R.lamp(pw, ph, pw * 0.3, ph * 0.05, pw * 0.42, 0.09)
     pl = np.clip(tex * LL[..., None], 0, 255)
     yy, xx = np.mgrid[0:ph, 0:pw]
     e = np.minimum.reduce([xx, yy, pw - 1 - xx, ph - 1 - yy]).astype(np.float32)
