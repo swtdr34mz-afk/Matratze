@@ -15,7 +15,7 @@ R = random.Random(5)
 FONT = '/usr/share/fonts/truetype/google-fonts/ofl/roboto/Roboto[wdth,wght].ttf'
 
 def font(px):
-    f = ImageFont.truetype(FONT, int(px)); f.set_variation_by_axes([850, 75]); return f
+    f = ImageFont.truetype(FONT, int(px)); f.set_variation_by_axes([620, 75]); return f
 
 mask = Image.new('L', (W, H), 0); md = ImageDraw.Draw(mask)
 size = 76 * U
@@ -40,48 +40,46 @@ def paint(m, colour):
     out.paste(Image.new('RGBA', (W, H), colour + (255,)), (0, 0), m)
 
 # inside: the letters dark, filled with fine coloured lines (red and green verticals, cyan cross lines)
-paint(mask, (20, 20, 22)); out.putalpha(ImageChops.multiply(out.getchannel('A'), Image.new('L', (W, H), 150)))
 hatch = Image.new('RGBA', (W, H), (0, 0, 0, 0)); hd = ImageDraw.Draw(hatch)
 x = 0
 while x < W:
     c = RED if R.random() < 0.62 else (GREEN if R.random() < 0.6 else CY)
     hd.line([(x, 0), (x + R.uniform(-6, 6) * U, H)], fill=c + (255,), width=1 if R.random() < 0.7 else 2)
-    x += R.uniform(2.5, 6.0) * U
+    x += R.uniform(5.0, 11.0) * U
 y = 0
 while y < H:
     if R.random() < 0.55:
         hd.line([(0, y), (W, y + R.uniform(-4, 4) * U)], fill=(CY if R.random() < 0.7 else BLUE) + (255,), width=1)
-    y += R.uniform(5, 10) * U
-out.paste(hatch, (0, 0), ImageChops.multiply(mask.filter(ImageFilter.MinFilter(5)), hatch.getchannel('A')))
+    y += R.uniform(9, 16) * U
+out.paste(hatch, (0, 0), ImageChops.multiply(mask.filter(ImageFilter.MinFilter(5)), hatch.getchannel('A').point(lambda v: v * 0.45)))
 
 def stroke(m, colour, width, dx, dy, seed, amp):
     w = wobble(m, amp * U, seed)
     band = ImageChops.subtract(w.filter(ImageFilter.MaxFilter(width * 2 + 1)), w)
     paint(ImageChops.offset(band, dx, dy), colour)
-stroke(mask, (0, 0, 0), 4, 0, 0, 1, 0.6)
-stroke(mask, CY, 2, -U, -U, 2, 0.9)
-stroke(mask, RED, 2, U, U, 3, 0.9)
-stroke(mask.filter(ImageFilter.MinFilter(11)), RED, 0, 0, 0, 5, 0.5)
+stroke(mask, (226, 228, 230), 3, 0, 0, 1, 0.35)
+stroke(mask, CY, 2, -3, -3, 2, 0.5)
+stroke(mask, RED, 2, 3, 3, 3, 0.5)
 d = ImageDraw.Draw(out)
 
 # hair from the letters' tops (kept below the logo's place: the module's top line is close above)
 arr = np.array(mask)
-for k in range(30):
+for k in range(12):
     x0 = R.uniform(lb[0], lb[2]); ys = np.nonzero(arr[:, int(x0)])[0]
     if len(ys) == 0: continue
     y0 = ys[0]
-    for _ in range(R.randint(2, 7)):
+    for _ in range(R.randint(1, 3)):
         c = BLUE if R.random() < 0.65 else (RED if R.random() < 0.7 else CY)
         pts = [(x0, y0)]; x, y = x0 + R.uniform(-1.5, 1.5) * U, y0
         ang = -math.pi / 2 + R.uniform(-0.8, 0.8)
-        for s in range(R.randint(5, 16)):
+        for s in range(R.randint(3, 8)):
             ang += R.uniform(-0.25, 0.25)
             x += math.cos(ang) * 1.1 * U; y += math.sin(ang) * 1.1 * U
             if y < 2 * U: break
             pts.append((x, y))
         if len(pts) > 1: d.line(pts, fill=c + (230,), width=1 if R.random() < 0.8 else 2)
 # red threads hanging from the letters
-for k in range(22):
+for k in range(8):
     x0 = R.uniform(lb[0], lb[2]); y0 = base - R.uniform(0, 12) * U
     pts = []; x, y = x0, y0
     for s in range(20):
