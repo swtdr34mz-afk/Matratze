@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- STUDIO VIEW: the hints sit in the free space beside the last sections (no longer over the faders), fader names keep a gap to their neighbours
 - the window opens at a comfortable size the first time (at most the standard size and 70 % of the screen; it was far too big in FL Studio) and never larger than the screen
 - LOW SPLIT: the split point starts at C3
 - bigger print everywhere: jack labels ~12 px, knob labels ~13 px in the standard window; jack and button names get exactly the room to their neighbours; the oscillators' and the delay's jacks a little further apart

@@ -1034,7 +1034,7 @@ public:
                        .replace("PULSE WIDTH AMT", "PW AMT").replace("PITCH MOD ASSIGN", "PITCH ASSIGN").replace("PARAPHONIC UNISON", "PARA UNISON");
             g.setColour(art::TXT);
             g.setFont(f.labelFont(8.6f * PRINT));
-            g.drawFittedText(name, juce::Rectangle<int>(0, 0, getWidth(), 26), juce::Justification::centred, 2, 0.75f);
+            g.drawFittedText(name, juce::Rectangle<int>(3, 0, getWidth() - 6, 26), juce::Justification::centred, 2, 0.85f);   /* a gap to the next fader's name */
             auto slot = juce::Rectangle<float>(b.getCentreX() - 3.0f, 32.0f, 6.0f, b.getHeight() - 66.0f);
             g.setColour(Colour(8, 8, 9));
             g.fillRoundedRectangle(slot, 2.0f);
@@ -1141,9 +1141,15 @@ public:
             g.drawRoundedRectangle(f.second, 3.0f, 1.2f);
             textAt(g, f.second.getCentreX(), f.second.getY() + 12.0f, f.first, res.fonts.headingFont(11.5f * PRINT), art::TXT);
         }
-        textAt(g, b.getRight() - 300.0f, b.getBottom() - 70.0f, "STUDIO VIEW: every control as a fader.", res.fonts.labelFont(10.0f * PRINT), Colour(150, 152, 156));
-        textAt(g, b.getRight() - 300.0f, b.getBottom() - 52.0f, "The cables stay as they are; back to the panel to patch.", res.fonts.labelFont(10.0f * PRINT), Colour(150, 152, 156));
-        textAt(g, b.getRight() - 300.0f, b.getBottom() - 34.0f, "Right-click a fader: MIDI learn. Double-click: its default.", res.fonts.labelFont(10.0f * PRINT), Colour(150, 152, 156));
+        /* the hints: in the free space right of the last row's sections, never over a fader */
+        float left = b.getX();
+        for (auto &f : frames)
+            if (f.second.getBottom() > b.getBottom() - 120.0f) left = juce::jmax(left, f.second.getRight());
+        float hx = (left + b.getRight()) * 0.5f, hw = b.getRight() - left - 24.0f;
+        auto hf = res.fonts.labelFont(10.0f * PRINT);
+        const char *hints[3] = { "STUDIO VIEW: every control as a fader.", "The cables stay as they are; back to the panel to patch.",
+                                 "Right-click a fader: MIDI learn. Double-click: its default." };
+        for (int k = 0; k < 3; k++) textAt(g, hx, b.getBottom() - 70.0f + 18.0f * (float)k, hints[k], hf, Colour(150, 152, 156), hw);
     }
     void poll()
     {
