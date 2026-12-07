@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (MATRATZE) */
 #include "PluginEditor.h"
 #include "PatchFolderIO.h"
+#include "Toggle3D.h"
 #include "BinaryData.h"
 #include <cmath>
 
@@ -252,7 +253,7 @@ public:
             else labelX.push_back(x.x - 42.0f + (float)i * 42.0f);
         }
         float x0 = juce::jmin(labelX.front(), cx) - 16.0f, x1 = juce::jmax(labelX.back(), cx) + 16.0f;
-        setBounds(juce::Rectangle<float>(x0, cy - 26.0f, x1 - x0, 50.0f).getSmallestIntegerContainer());
+        setBounds(juce::Rectangle<float>(x0, cy - 30.0f, x1 - x0, 58.0f).getSmallestIntegerContainer());
         variant = hashOf(x.id, x.x, x.y);
     }
     int index() const
@@ -267,13 +268,19 @@ public:
     void paint(juce::Graphics &g) override
     {
         int n = opts.size(), i = index();
-        /* a real toggle (Art.cpp toggle(): the lever thrown all the way to its side, the middle upright) */
-        float t = n > 1 ? (float)i / (float)(n - 1) * 2.0f - 1.0f : 0.0f;
+        /* the traced chrome toggle of SOLARIUM-23A / HEXENKESSEL (Toggle3D.cpp), thrown toward its position's name */
         juce::Point<float> c(cx - (float)getX(), cy - (float)getY());
+        const float u = 1.55f;   /* (panel units a toggle unit: as large as on SOLARIUM-23A) */
         float d = density(g);
-        auto &img = panel.res.cache.get("tog" + juce::String(std::lround(d * 100.0f)) + "_" + juce::String(variant % 5) + "_" + juce::String(i) + "_" + juce::String(n),
-                                        [&] { return mz_art::toggle(d, t, variant % 5); });
-        mz_art::drawCentred(g, img, c.x, c.y, d);
+        float sc = u * d;
+        int q = juce::jmax(1, (int)std::lround(sc * 256.0f));
+        int var = (int)(variant % 3u);
+        auto &img = panel.res.cache.get("tg" + juce::String(q) + "_" + juce::String(i) + "_" + juce::String(n) + "_" + juce::String(var),
+                                        [&] { return tg::renderToggle((float)q / 256.0f, i, n, var, mz_art::PANEL, true); });
+        juce::Graphics::ScopedSaveState st(g);
+        g.setOpacity(1.0f);
+        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
+        g.drawImage(img, juce::Rectangle<float>(c.x - 20.0f * u, c.y - 22.0f * u, 40.0f * u, 54.0f * u));
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -1145,7 +1152,7 @@ void Panel::syncHubs()
 void Panel::addSplitter()
 {
     /* a new splitter in a free spot: beside the name on the PERFORMANCE module, then a little off the ones there */
-    static const float spots[][2] = { { 1076.0f, 742.0f }, { 1619.0f, 742.0f } };
+    static const float spots[][2] = { { 967.0f, 689.0f }, { 1510.0f, 689.0f } };
     float x = 0, y = 0;
     bool found = false;
     for (auto &sp : spots) {
@@ -1155,8 +1162,8 @@ void Panel::addSplitter()
     }
     if (!found) {
         int k = (int)proc.hubs.size() - 2;
-        x = 1076.0f + 24.0f * (float)(k % 8);
-        y = 742.0f + 18.0f * (float)(k % 8);
+        x = 967.0f + 24.0f * (float)(k % 8);
+        y = 689.0f + 18.0f * (float)(k % 8);
     }
     if (proc.addHub(x, y) >= 0) syncHubs();
 }

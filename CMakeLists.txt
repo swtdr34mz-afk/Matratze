@@ -74,6 +74,7 @@ target_sources(Matratze PRIVATE
     src/PluginProcessor.cpp
     src/PluginEditor.cpp
     src/Art.cpp
+    src/Toggle3D.cpp
     dsp/matratze.c
     dsp/params.c
     dsp/patch.c

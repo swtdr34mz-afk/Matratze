@@ -31,7 +31,7 @@ int main(int argc, char **argv)
         if (studio) proc.studioView = true;
         /* a splitter, as on the preview, with a few cables */
         if (!studio && preset == 0) {
-            int h = proc.addHub(582.0f, 1010.0f);
+            int h = proc.addHub(473.0f, 957.0f);
             proc.addCable(J_LFO_WAVE_OUT, mz_hub_node(h, 0), 0);
             proc.addCable(mz_hub_node(h, 3), J_DLY_FB_IN, 3);
             proc.addCable(mz_hub_node(h, 2), J_DLY_MIX_IN, 2);

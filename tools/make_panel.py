@@ -14,8 +14,10 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, 'design'))
 import render as R   # the approved layout (MODS), unchanged
 
-OX, OY = 62, 78                    # variant C: the photo frame's origin on the canvas
-W, H = 1725, 1240                  # the canvas (the editor's own size)
+# variant C's canvas (1725 x 1240, frame origin 62, 78) cropped to the plate, the header row above it and a thin rim
+# of the case: no wide dark border round the panel
+OX, OY = 62 - 109, 78 - 53         # the photo frame's origin on the canvas
+W, H = 1581, 1183                  # the canvas (the editor's own size)
 ROW2 = (-1530, 548)                # the modules from x0 >= 1605 go to the second row
 PX0, PY0 = OX + 75 - 18, OY + R.PT - 22
 PX1, PY1 = OX + 1600 + 18, OY + R.PB + 548 + 22
@@ -211,14 +213,6 @@ def plate(scale, path):
     pl[(yy < 2 * s)] += 25
     pl[(xx < 2 * s)] += 15
     img.paste(Image.fromarray(np.clip(pl, 0, 255).astype(np.uint8)), (int(px0), int(py0)))
-    for cx0 in [10 * s, px1 + 12 * s]:
-        cw = int(px0 - 22 * s) if cx0 < px0 else int(Wp - cx0 - 10 * s)
-        ch = int(Hp - 20 * s)
-        t = R.panel_texture(cw, ch, (24, 24, 26), 5)
-        yy2, xx2 = np.mgrid[0:ch, 0:cw]
-        t *= (0.8 + 0.2 * (1 - yy2 / ch))[..., None]
-        t[:, :int(2 * s)] += 30
-        img.paste(Image.fromarray(np.clip(t, 0, 255).astype(np.uint8)), (int(cx0), int(10 * s)))
     # dust, lint and smudges: only on the free plate, between the parts
     mk = mask_for(s)
     dust = Image.new('RGBA', (Wp, Hp), (0, 0, 0, 0)); ddr = ImageDraw.Draw(dust)
