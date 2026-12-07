@@ -261,8 +261,11 @@ public:
     void paint(juce::Graphics &g) override
     {
         int n = opts.size(), i = index();
+        /* as on ULIS-DMNA (Toggle::paint): the bat lever thrown all the way to its side, lying almost flat; the middle
+           position upright, its tip over the nut - not a stick standing up at an angle */
         float t = n > 1 ? (float)i / (float)(n - 1) * 2.0f - 1.0f : 0.0f;
-        juce::Point<float> tilt(t * 0.78f, -0.6f + std::abs(t) * 0.12f);
+        juce::Point<float> tilt(t * 0.95f, -0.1f);
+        if (n == 3 && i == 1) tilt = { 0.05f, -0.14f };
         juce::Point<float> c(cx - (float)getX(), cy - (float)getY());
         art::toggleBat(g, c, tilt, 20.0f, variant);
     }
