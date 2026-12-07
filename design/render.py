@@ -42,7 +42,7 @@ def util(x0, lfo=False):
     e = [(J, a, 92, ''), (J, b, 92, ''), (J, a, 142, ''), (J, b, 142, ''),
          (KB, c, 222, 'ATTENUATOR'), (J, a, 290, 'INPUT'), (JO, b, 290, 'OUTPUT'), (J, c, 335, 'CV IN')]
     if lfo:
-        e += [(K, c, 425, 'LFO RATE'), (LED, c, 474, ''), (J, a - 2, 492, 'RATE IN'), (JO, b + 2, 492, 'TRI OUT'), (JO, c, 540, 'SQUARE OUT')]
+        e += [(K, c, 425, 'LFO RATE'), (LED, c + 40, 399, ''), (J, a - 2, 492, 'RATE IN'), (JO, b + 2, 492, 'TRI OUT'), (JO, c, 540, 'SQUARE OUT')]
     else:
         e += [(KB, c, 425, 'ATTENUATOR'), (J, a, 492, 'INPUT'), (JO, b, 492, 'OUTPUT'), (J, c, 540, 'CV IN')]
     return e
@@ -78,7 +78,7 @@ mod('ENVELOPE GENERATORS', 1720, 2155, [
 mod('STEREO DELAY', 2160, 2375, [
     (J, 2195, 113, 'FB CV IN'), (J, 2242, 92, 'DELAY 1 IN'), (J, 2298, 92, 'DELAY 2 IN'), (J, 2345, 113, 'MIX IN'),
     (J, 2242, 142, 'TIME 1 IN'), (J, 2298, 142, 'TIME 2 IN'),
-    (K, 2270, 218, 'TIME'), (LED, 2270, 272, ''), (KB, 2212, 320, 'SPACING'), (K, 2324, 320, 'FEEDBACK'),
+    (K, 2270, 218, 'TIME'), (LED, 2270, 281, ''), (KB, 2212, 320, 'SPACING'), (K, 2324, 320, 'FEEDBACK'),
     (K, 2270, 425, 'MIX'), (BT, 2240, 512, 'SYNC / TAP'), (BT, 2298, 512, 'PING PONG', 'lit')])
 mod('OUTPUT', 2380, 2495, [
     (J, 2413, 92, 'VCA 1 IN'), (J, 2465, 92, 'VCA 2 IN'), (J, 2413, 142, 'VCA 1 CV IN'), (J, 2465, 142, 'VCA 2 CV IN'),

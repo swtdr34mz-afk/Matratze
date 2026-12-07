@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- the SWTDR34MZ logo on the PERFORMANCE module; the LFO and delay LEDs clear of their knobs' names
 - STUDIO VIEW: the hints sit in the free space beside the last sections (no longer over the faders), fader names keep a gap to their neighbours
 - the window opens at a comfortable size the first time (at most the standard size and 70 % of the screen; it was far too big in FL Studio) and never larger than the screen
 - LOW SPLIT: the split point starts at C3

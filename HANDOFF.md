@@ -49,3 +49,4 @@ Neuer Chat: zuerst diese Datei lesen, dann `CLAUDE.md`. Tom sagt nur „Weiter m
 - 7.12 09:00: Tom hat die Testversion gespielt: darf in den Beta-Bereich. Gefixt: Fenster beim ersten Öffnen (FL Studio zu groß), Splitpunkt C3.
   Beta-Ablauf: PR #3 (beta.yml, nur Workflow) muss nach main (kein Release, auto-release reagiert nur auf VERSION/CHANGES.md),
   Secret DISCORD_WEBHOOK_BETA im Repo, dann auf PR #2 die Labels `beta` + `mac` setzen. `hold` bleibt.
+- REGEL: keine Personennamen in PR-Titeln, Release-Notizen, Commits oder Posts (der Beta-Post nahm den PR-Titel). beta.yml postet den PR-Titel nicht mehr.

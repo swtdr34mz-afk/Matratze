@@ -89,6 +89,7 @@ UiResources::UiResources()
 {
     plate = juce::ImageCache::getFromMemory(BinaryData::plate_jpg, BinaryData::plate_jpgSize);
     logo = juce::ImageCache::getFromMemory(BinaryData::logo_png, BinaryData::logo_pngSize);
+    maker = juce::ImageCache::getFromMemory(BinaryData::swtdr34mz_png, BinaryData::swtdr34mz_pngSize);
 }
 UiResources::~UiResources() { cache.images.clear(); }
 
@@ -1640,10 +1641,13 @@ void Panel::paintPerformanceStatic(juce::Graphics &g, float d)
     };
     sub(x0 + 22.0f, y0 + 262.0f, x0 + 405.0f, y0 + 372.0f, "VOICES");
     sub(x0 + 22.0f, y0 + 392.0f, x0 + 405.0f, y0 + 488.0f, "LOW SPLIT");
-    /* the maker */
-    g.setColour(TXT);
-    g.setFont(fonts.subFont(20.0f));
-    g.drawText("SWTDR34MZ", juce::Rectangle<float>(x0 + 22.0f, y1 - 34.0f, 200.0f, 28.0f), juce::Justification::centredLeft);
+    /* the maker: the SWTDR34MZ logo, printed like the rest (a little off-white, not glowing) */
+    {
+        float lw = 170.0f, lh = lw * (float)res.maker.getHeight() / (float)juce::jmax(1, res.maker.getWidth());
+        g.setOpacity(0.92f);
+        g.drawImage(res.maker, juce::Rectangle<float>(x0 + 22.0f, y1 - 20.0f - lh * 0.5f, lw, lh), juce::RectanglePlacement::stretchToFit);
+        g.setOpacity(1.0f);
+    }
 }
 
 } // namespace mzp
