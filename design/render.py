@@ -26,14 +26,14 @@ def mod(name, x0, x1, els, divs=()):
 
 mod('ARP/SEQ', 75, 270, [
     (J, 105, 92, 'RATE / DIV IN'), (JO, 235, 92, 'CV OUT'), (JO, 147, 142, 'VEL OUT'), (JO, 197, 142, 'GATE OUT'),
-    (K, 157, 215, 'RATE / DIV'), (LED, 173, 277, ''),
+    (K, 157, 215, 'RATE / DIV'), (LED, 197, 189, ''),
     (TG, 100, 297, 'MODE', ('ARP', 'SEQ', 'REC')), (TG, 100, 362, 'DIRECTION', ('ORD', 'FW/BW', 'RND')),
     (TG, 100, 425, 'OCT / BANK', ('1', '2', '3')),
     (SEL, 217, 357, 'SEQUENCE', ('1', '2', '3', '4')),
     (BT, 120, 515, 'REST'), (BT, 175, 515, 'TIE'), (BT, 230, 515, 'RATCHET')])
 mod('MODULATION', 275, 500, [
     (J, 347, 92, 'RATE IN'), (JO, 427, 92, 'NOISE OUT'), (J, 307, 142, 'SYNC IN'), (JO, 387, 142, 'S / H OUT'), (JO, 467, 142, 'WAVE OUT'),
-    (K, 373, 215, 'RATE'), (LED, 388, 277, ''),
+    (K, 373, 215, 'RATE'), (LED, 413, 189, ''),
     (SEL, 322, 360, 'WAVEFORM', ('#sine', '#saw', '#ramp', '#sq', '#stair', '#rnd')), (K, 432, 360, 'PITCH AMT'),
     (TGH, 383, 425, 'PITCH MOD ASSIGN', ('1 & 3', 'ALL', '2 & 4')),
     (K, 335, 515, 'CUTOFF AMT'), (K, 433, 515, 'PULSE WIDTH AMT')])
@@ -78,7 +78,7 @@ mod('ENVELOPE GENERATORS', 1720, 2155, [
 mod('STEREO DELAY', 2160, 2375, [
     (J, 2195, 113, 'FB CV IN'), (J, 2242, 92, 'DELAY 1 IN'), (J, 2298, 92, 'DELAY 2 IN'), (J, 2345, 113, 'MIX IN'),
     (J, 2242, 142, 'TIME 1 IN'), (J, 2298, 142, 'TIME 2 IN'),
-    (K, 2270, 218, 'TIME'), (LED, 2270, 281, ''), (KB, 2212, 320, 'SPACING'), (K, 2324, 320, 'FEEDBACK'),
+    (K, 2270, 218, 'TIME'), (LED, 2310, 192, ''), (KB, 2212, 320, 'SPACING'), (K, 2324, 320, 'FEEDBACK'),
     (K, 2270, 425, 'MIX'), (BT, 2240, 512, 'SYNC / TAP'), (BT, 2298, 512, 'PING PONG', 'lit')])
 mod('OUTPUT', 2380, 2495, [
     (J, 2413, 92, 'VCA 1 IN'), (J, 2465, 92, 'VCA 2 IN'), (J, 2413, 142, 'VCA 1 CV IN'), (J, 2465, 142, 'VCA 2 CV IN'),
