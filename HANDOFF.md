@@ -41,8 +41,8 @@ Neuer Chat: zuerst diese Datei lesen, dann `CLAUDE.md`. Tom sagt nur „Weiter m
 
 ## Stand 7.12.2026 (morgens)
 - Kabel (Verlet-Kette) und Splitter-Knopf im echten CI-Render geprüft: ok. Logo zurück auf die feine Version (wie 4d33714), Toms Wunsch.
-- Schrift: PRINT 1.3, Buchsennamen gestaucht auf max. 48 px. Reicht noch nicht für Prophet-5-Lesbarkeit: Buchsen stehen nur 50 px auseinander.
-  Offen (Tom entscheidet): Buchsenreihen im Layout (design/render.py → tools/make_panel.py) weiter auseinanderziehen, dann größere Schrift.
-- Neue Splitter landen rechts neben dem Logo (1498, 689), nicht mehr am Rahmen.
+- Schrift (Toms OK 7.12): Buchsen 12 px, Regler 13 px (PRINT 1.3). Jeder Buchsen-/Knopfname bekommt genau den Platz bis zum Nachbarn
+  (jackRoom/buttonRoom), Oszillator- und Delay-Buchsen etwas weiter auseinander (design/render.py, dann tools/make_panel.py).
+- Neue Splitter: links neben dem Logo (980, 689), dann rechts davon (1496, 689); frei von Rahmen und Schriftzug.
 - Achtung: jeder Push bricht den laufenden CI-Build ab – vor dem Zeigen prüfen, dass renders-gui-realism zum letzten Commit gehört.
 - Weiter: hold, kein Merge, kein Release.

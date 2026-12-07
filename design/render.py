@@ -49,7 +49,7 @@ def util(x0, lfo=False):
 mod('UTILITIES', 505, 620, util(505))
 oe = []
 for i, cx in enumerate([680, 790, 900, 1010]):
-    oe += [(J, cx - 28, 92, 'PITCH IN'), (JO, cx + 28, 92, 'WAVE OUT'), (J, cx - 28, 142, 'PWM IN'), (J, cx + 28, 142, 'LIN FM IN'),
+    oe += [(J, cx - 26, 92, 'PITCH IN'), (JO, cx + 26, 92, 'WAVE OUT'), (J, cx - 26, 142, 'PWM IN'), (J, cx + 26, 142, 'LIN FM IN'),
            (SEL, cx, 222, 'OCTAVE', ("16'", "8'", "4'", "2'")),
            (SEL, cx, 510, 'WAVEFORM', ('#tri', '#saw', '#sq', '#pul'))]
     if i == 0:
