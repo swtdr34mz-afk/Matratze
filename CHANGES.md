@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- ear guard: whatever is patched, the output stays under -3 dBFS, loud piercing highs are pulled down, and a runaway patch falls silent instead of reaching the speakers (tested with every single-cable patch and a deliberately screaming one)
 - WIDE VOICES at 0 everywhere (default and factory sounds); the factory sounds play POLY 4
 - PARA modes like the hardware: each key its own oscillator with its own gate - a released key's oscillator goes quiet while others are held (no notes left ringing), free oscillators are silent, all fade together after the last key; PARAPHONIC UNISON off by default (as on the hardware)
 - the SWTDR34MZ logo on the PERFORMANCE module; the rate LEDs (arp, LFO 1 and 2, delay) beside their knobs, clear of the names

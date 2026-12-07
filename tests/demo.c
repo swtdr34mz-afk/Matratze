@@ -353,6 +353,7 @@ int main(void)
         srand(7);
         mz_t *m = mz_new(SR);
         int ok = 1;
+        float loudest = 0.0f;
         for (int round = 0; round < 400; round++) {
             for (int k = 0; k < 6; k++) {
                 int p = rand() % MZ_NPARAM;
@@ -370,12 +371,53 @@ int main(void)
             else mz_note_off(m, n);
             if (rand() % 7 == 0) mz_seq_rest(m), mz_seq_tie(m), mz_seq_ratchet(m), mz_tap(m);
             mz_render(m, l, r, 1 + rand() % 700);
-            ok &= allFinite(l, 64) && allFinite(r, 64);
+            int len = 64;
+            ok &= allFinite(l, len) && allFinite(r, len);
+            loudest = fmaxf(loudest, fmaxf(peak(l, len), peak(r, len)));
         }
         check(ok, "fuzz: random parameters, notes and cables - no crash, no NaN");
+        printf("    loudest peak in the fuzz: %.3f\n", loudest);
+        check(loudest <= 0.71f, "ear guard: no patch gets louder than -3 dBFS");
         mz_free(m);
     }
 
+    {   /* every patch there is with one cable: each output into each input, a note played - nothing breaks, nothing too loud */
+        int nOut = 0, nIn = 0, bad = 0;
+        float worst = 0.0f;
+        for (int a = 0; a < MZ_NJACK; a++) nOut += mz_jacks[a].dir == 'O', nIn += mz_jacks[a].dir != 'O';
+        for (int a = 0; a < MZ_NJACK; a++) {
+            if (mz_jacks[a].dir != 'O') continue;
+            for (int b = 0; b < MZ_NJACK; b++) {
+                if (mz_jacks[b].dir == 'O') continue;
+                mz_t *m = with_text("res1=0.9 res2=0.9 volume=1 eg2Sustain=1 dlyFeedback=0.9 dlyMix=0.5");
+                mz_cable c = { (short)a, (short)b };
+                mz_patch pt;
+                mz_patch_build(&pt, &c, 1);
+                mz_set_patch(m, &pt);
+                mz_note_on(m, 48, 127);
+                render(m, l, r, SR / 20);
+                mz_note_on(m, 96, 127);
+                render(m, l + SR / 20, r + SR / 20, SR / 20);
+                int n = SR / 10;
+                if (!allFinite(l, n) || !allFinite(r, n)) bad++;
+                worst = fmaxf(worst, fmaxf(peak(l, n), peak(r, n)));
+                mz_free(m);
+            }
+        }
+        printf("    %d outputs x %d inputs: loudest peak %.3f\n", nOut, nIn, worst);
+        check(bad == 0 && worst <= 0.71f, "every single-cable patch: finite and under -3 dBFS");
+    }
+    {   /* the ear guard: a screaming patch - both filters self-oscillating at the top, the oscillators FM-ing each other */
+        mz_t *m = with_text("cutoff=1 res1=1 res2=1 envAmt=1 volume=1 mix1=1 mix2=1 mix3=1 mix4=1 osc1Oct=3 osc2Oct=3 osc3Oct=3 osc4Oct=3 "
+                            "eg2Sustain=1 dlyFeedback=1 dlyMix=1 cable=osc2Out>osc1Fm cable=osc1Out>osc2Fm cable=osc3Out>cutoff1In");
+        mz_note_on(m, 108, 127);
+        mz_note_on(m, 101, 127);
+        render(m, l, r, SR * 3);
+        float hfLevel = rms(l + SR, SR * 2) * sqrtf(hfShare(l + SR, SR * 2));
+        printf("    screaming patch: peak %.3f, highs %.3f\n", peak(l, SR * 3), hfLevel);
+        check(allFinite(l, SR * 3) && peak(l, SR * 3) <= 0.71f && hfLevel < 0.2f, "ear guard: a screaming patch stays under -3 dBFS, its highs held down");
+        mz_free(m);
+    }
     printf("\n%s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
     free(l);
     free(r);

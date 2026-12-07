@@ -115,6 +115,7 @@ struct mz {
     double dlyLedPh;
 
     float outDcL, outDcR, outDcLx, outDcRx;
+    float safeG, hfEnv, hfLpL, hfLpR;   /* the ear guard: a peak limiter and a damper for loud, piercing highs */
 };
 
 /* ------------------------------------------------------------------------------------------------ helpers --- */
@@ -236,6 +237,8 @@ void mz_reset(mz_t *m)
     m->arpNote = -1;
     m->arpGateLeft = 0;
     m->outDcL = m->outDcR = m->outDcLx = m->outDcRx = 0.0f;
+    m->safeG = 1.0f;
+    m->hfEnv = m->hfLpL = m->hfLpR = 0.0f;
 }
 
 void mz_set_param(mz_t *m, int p, float v)
@@ -947,6 +950,7 @@ static inline float dread(const float *b, int len, int w, float d)
 void mz_render(mz_t *m, float *outL, float *outR, int n)
 {
     const float sr = m->sr;
+    const float hfC = 1.0f - expf(-2.0f * PI_F * 5000.0f / sr);   /* (the ear guard's split, about 5 kHz) */
     int vm = voiceMode(m);
     if (vm != m->lastMode) {
         /* another voice mode: the notes start over */
@@ -1123,13 +1127,33 @@ void mz_render(mz_t *m, float *outL, float *outR, int n)
             float mx = clampf(dmix + mxin / 10.0f, 0.0f, 1.0f);
             float dg = cosf(mx * PI_F * 0.5f), wg = sinf(mx * PI_F * 0.5f) * 1.2f;
             float oL = (L * dg + wet[0] * wg) * gain, oR = (R * dg + wet[1] * wg) * gain;
-            /* out: no DC, softly limited */
+            /* the ear guard - whatever is patched, nothing harmful leaves the plugin:
+             * 1. a broken number (a runaway patch) never reaches the host: silence, and the engine starts clean */
+            if (!isfinite(oL) || !isfinite(oR) || !isfinite(m->outDcL) || !isfinite(m->outDcR)) {
+                float g = m->safeG;
+                mz_reset(m);
+                m->safeG = g;
+                oL = oR = 0.0f;
+            }
+            /* 2. no DC, softly saturated */
             m->outDcL = oL - m->outDcLx + 0.9995f * m->outDcL;
             m->outDcLx = oL;
             m->outDcR = oR - m->outDcRx + 0.9995f * m->outDcR;
             m->outDcRx = oR;
-            outL[idx] = sat(m->outDcL * 1.2f) / 1.2f;
-            outR[idx] = sat(m->outDcR * 1.2f) / 1.2f;
+            float yL = sat(m->outDcL * 1.2f) / 1.2f, yR = sat(m->outDcR * 1.2f) / 1.2f;
+            /* 3. loud piercing highs (a screaming filter, audio-rate FM into the top) are pulled down: above about 5 kHz
+             *    the level may not stay over -14 dBFS */
+            m->hfLpL += (yL - m->hfLpL) * hfC;
+            m->hfLpR += (yR - m->hfLpR) * hfC;
+            float hf = fmaxf(fabsf(yL - m->hfLpL), fabsf(yR - m->hfLpR));
+            m->hfEnv += (hf > m->hfEnv ? 0.02f : 0.00004f) * (hf - m->hfEnv);
+            float hfG = m->hfEnv > 0.2f ? 0.2f / m->hfEnv : 1.0f;
+            /* 4. a peak limiter at -3 dBFS (instant down, slow back up) */
+            float pk = fmaxf(fabsf(yL), fabsf(yR)) * hfG;
+            float want = pk > 0.707f ? 0.707f / pk : 1.0f;
+            m->safeG = want < m->safeG ? want : m->safeG + (want - m->safeG) * 0.0002f;
+            outL[idx] = yL * hfG * m->safeG;
+            outR[idx] = yR * hfG * m->safeG;
             m->dlyLedPh += 1.0 / (double)m->dt1;
             if (m->dlyLedPh >= 1.0) m->dlyLedPh -= 1.0;
         }
