@@ -54,6 +54,7 @@ namespace mzp {
 UiResources::UiResources()
 {
     plate = juce::ImageCache::getFromMemory(BinaryData::plate_jpg, BinaryData::plate_jpgSize);
+    logo = juce::ImageCache::getFromMemory(BinaryData::logo_png, BinaryData::logo_pngSize);
 }
 UiResources::~UiResources() { cache.images.clear(); }
 
@@ -266,13 +267,13 @@ public:
     void paint(juce::Graphics &g) override
     {
         int n = opts.size(), i = index();
-        /* as on ULIS-DMNA (Toggle::paint): the bat lever thrown all the way to its side, lying almost flat; the middle
-           position upright, its tip over the nut - not a stick standing up at an angle */
+        /* a real toggle (Art.cpp toggle(): the lever thrown all the way to its side, the middle upright) */
         float t = n > 1 ? (float)i / (float)(n - 1) * 2.0f - 1.0f : 0.0f;
-        juce::Point<float> tilt(t * 0.95f, -0.1f);
-        if (n == 3 && i == 1) tilt = { 0.05f, -0.14f };
         juce::Point<float> c(cx - (float)getX(), cy - (float)getY());
-        art::toggleBat(g, c, tilt, 20.0f, variant);
+        float d = density(g);
+        auto &img = panel.res.cache.get("tog" + juce::String(std::lround(d * 100.0f)) + "_" + juce::String(variant % 5) + "_" + juce::String(i) + "_" + juce::String(n),
+                                        [&] { return mz_art::toggle(d, t, variant % 5); });
+        mz_art::drawCentred(g, img, c.x, c.y, d);
     }
     void mouseDown(const juce::MouseEvent &e) override
     {
@@ -1414,7 +1415,6 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         break;
     }
     case TOGGLE: case TOGGLE_H: case TOGGLE_OCT: {
-        toggleMount(g, { e.x, e.y }, 8.5f, seed);
         auto opts = options(e);
         if (e.kind == TOGGLE_OCT) {
             auto f8 = fonts.labelFont(8.2f * PRINT);
@@ -1438,7 +1438,6 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         auto opts = options(e);
         for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 14.0f + (float)i * 14.0f, e.y + 18.0f, opts[i], f7, DARK);
         textAt(g, e.x, e.y + 31.0f, "VOICE MODE", fL, DARK);
-        toggleMount(g, { e.x, e.y + 4.0f }, 8.5f, seed);
         break;
     }
     case BUTTON: case BUTTON_PERF: {
@@ -1518,21 +1517,9 @@ void Panel::paintPerformanceStatic(juce::Graphics &g, float d)
     const auto &s = sections[std::size(sections) - 1];
     float x0 = s.x0, y0 = s.y0, x1 = s.x1, y1 = s.y1, cx = (x0 + x1) / 2;
     auto &fonts = res.fonts;
-    /* MATRATZE in outline, the line under it */
-    {
-        juce::GlyphArrangement ga;
-        auto lf = fonts.logoFont(58.0f);
-        ga.addLineOfText(lf, "MATRATZE", 0.0f, 0.0f);
-        auto bb = ga.getBoundingBox(0, -1, true);
-        juce::Path p;
-        ga.createPath(p);
-        p.applyTransform(juce::AffineTransform::translation(cx - bb.getCentreX(), y0 + 62.0f - bb.getCentreY()));
-        /* (the font's letters overlap inside: stroked twice as wide, then filled over - only the outline stays) */
-        g.setColour(LINE);
-        g.strokePath(p, juce::PathStrokeType(3.0f, juce::PathStrokeType::mitered));
-        g.setColour(PANEL);
-        g.fillPath(p);
-    }
+    /* the logo (tools/make_logo.py: ink outlines off register, coloured linework, hair) */
+    g.setOpacity(1.0f);
+    g.drawImage(res.logo, juce::Rectangle<float>(cx - 230.0f, y0 + 4.0f, 460.0f, 104.0f), juce::RectanglePlacement::stretchToFit);
     textAt(g, cx, y0 + 112.0f, "SEMI-MODULAR PARA / POLY SYNTHESIZER", fonts.subFont(13.0f), TXT);
     g.setColour(LINE.withAlpha(0.78f));
     g.drawLine(x0 + 20.0f, y0 + 132.0f, x1 - 20.0f, y0 + 132.0f, 1.0f);

@@ -180,6 +180,95 @@ Image knob(float rFull, char kind, juce::uint32 seed)
     });
 }
 
+Image toggle(float u, float pos, juce::uint32 seed)
+{
+    /* a real bat-handle toggle, lit like the knobs: a washer and a chrome hex nut on a threaded bushing, the polished
+     * lever rising out of it (3-D: thrown to its side or upright), a ball at its end, its shadow on the panel.
+     * u: pixels a unit; pos: -1 .. 1 (left, middle, right). Seen a little from the front, like the knobs. */
+    Rng R(seed);
+    const float rot = R.next() * juce::MathConstants<float>::pi / 3.0f;
+    const float nut = 8.2f * u, washer = nut * 1.3f;
+    const int S = (int)(64.0f * u);
+    const float tilt = 0.55f;                                  /* (height on the picture: y - z * tilt) */
+    /* the lever in 3-D: from the bushing's top to the tip; thrown 52 degrees to the side, or upright */
+    const float base_z = 3.0f * u, len = 16.0f * u;
+    const float ang = pos * juce::degreesToRadians(52.0f);
+    const float bx = 0, by = 0, bz = base_z;
+    const float tx = std::sin(ang) * len, ty = -0.12f * len * (1.0f - std::abs(pos)) , tz = base_z + std::cos(ang) * len;
+    const float r0 = 1.9f * u, r1 = 2.6f * u, ball = 2.6f * u;   /* (a bat: wider toward its end, the end rounded) */
+    auto proj = [&](float x, float y, float z) { return juce::Point<float>(x, y - z * tilt); };
+    const auto P0 = proj(bx, by, bz), P1 = proj(tx, ty, tz);
+    const auto S0 = juce::Point<float>(bx - LMP.x / LMP.z * bz, by - LMP.y / LMP.z * bz);   /* (where the light throws them) */
+    const auto S1 = juce::Point<float>(tx - LMP.x / LMP.z * tz, ty - LMP.y / LMP.z * tz);
+    auto segDist = [](juce::Point<float> p, juce::Point<float> a, juce::Point<float> b, float &t) {
+        auto ab = b - a;
+        float l2 = ab.x * ab.x + ab.y * ab.y;
+        t = l2 > 1e-6f ? juce::jlimit(0.0f, 1.0f, ((p.x - a.x) * ab.x + (p.y - a.y) * ab.y) / l2) : 0.0f;
+        return p.getDistanceFrom(a + ab * t);
+    };
+    return lit(S, [&](float dx, float dy, float &cr, float &cg, float &cb, float &body, float &sh) {
+        juce::Point<float> p(dx, dy);
+        float v = 0;
+        body = 0;
+        /* the panel's shadow: the washer's, the lever's and the ball's, softly */
+        float st;
+        float sdl = segDist(p, S0, S1, st);
+        float swr = juce::jmax(0.0f, 1.0f - (sdl - (r0 + (r1 - r0) * st)) / (2.5f * u));
+        float sball = juce::jmax(0.0f, 1.0f - (p.getDistanceFrom(S1) - ball) / (3.0f * u));
+        float swash = juce::jmax(0.0f, 1.0f - (std::hypot(dx - 1.2f * u, dy - 2.0f * u) - washer) / (2.0f * u));
+        sh = juce::jmax(juce::jmax(swr * 0.45f, sball * 0.45f), swash * 0.6f);
+        /* the washer and the hex nut */
+        float d = std::hypot(dx, dy), th = std::atan2(dy, dx);
+        const float sixth = juce::MathConstants<float>::pi / 3.0f;
+        float rel = th - rot;
+        rel -= std::floor(rel / sixth) * sixth;
+        float hexd = d * std::cos(rel - sixth * 0.5f);
+        if (d <= washer) {
+            float ww = clamp01((d - nut * 0.9f) / (washer - nut * 0.9f));
+            V3 n = nrm(dx / (d + 1e-6f) * 0.25f * ww, dy / (d + 1e-6f) * 0.25f * ww, 1.0f);
+            float hh = juce::jmax(0.0f, dot3(n, HV));
+            v = 0.32f + 0.2f * juce::jmax(0.0f, dot3(n, LMP)) + 0.5f * std::pow(hh, 30.0f) + 0.03f * std::sin(d / u * 7.0f);
+            body = 1;
+        }
+        if (hexd <= nut) {
+            float face = std::floor((th - rot) / sixth);
+            float fa = rot + face * sixth + sixth * 0.5f;
+            float bev = smoothstep(0.7f, 0.95f, hexd / nut);
+            V3 n = nrm(std::cos(fa) * bev, std::sin(fa) * bev, 1.0f);
+            float hh = juce::jmax(0.0f, dot3(n, HV));
+            v = 0.4f + 0.22f * juce::jmax(0.0f, dot3(n, LMP)) + 0.75f * std::pow(hh, 28.0f) + envRefl(n) * 0.12f;
+            body = 1;
+        }
+        if (d <= nut * 0.52f) {   /* the threaded bushing */
+            v = 0.42f + 0.25f * juce::jlimit(-1.0f, 1.0f, -(dx * LMP.x + dy * LMP.y) / (nut * 0.52f)) + 0.1f * std::sin(d / u * 5.0f);
+            if (d <= nut * 0.3f) v = 0.05f;
+        }
+        /* the lever: a tapered polished rod, then the ball */
+        float t;
+        float dl = segDist(p, P0, P1, t);
+        float rad = r0 + (r1 - r0) * t;
+        if (dl <= rad) {
+            auto ax = P1 - P0;
+            float L = ax.getDistanceFromOrigin() + 1e-6f;
+            juce::Point<float> nn(-ax.y / L, ax.x / L);
+            float side = ((p.x - P0.x) * nn.x + (p.y - P0.y) * nn.y) / rad;   /* -1 .. 1 across the rod */
+            V3 n = nrm(nn.x * side, nn.y * side, std::sqrt(juce::jmax(0.0f, 1.0f - side * side)));
+            float hh = juce::jmax(0.0f, dot3(n, HV));
+            v = 0.3f + 0.2f * juce::jmax(0.0f, dot3(n, LMP)) + 1.0f * std::pow(hh, 30.0f) + envRefl(n) * 0.3f - 0.12f * std::abs(side);
+            body = 1;
+        }
+        float db = p.getDistanceFrom(P1);
+        if (db <= ball) {
+            float zx = (dx - P1.x) / ball, zy = (dy - P1.y) / ball;
+            V3 n = nrm(zx, zy, std::sqrt(juce::jmax(0.0f, 1.0f - zx * zx - zy * zy)));
+            float hh = juce::jmax(0.0f, dot3(n, HV));
+            v = 0.3f + 0.2f * juce::jmax(0.0f, dot3(n, LMP)) + 1.2f * std::pow(hh, 40.0f) + envRefl(n) * 0.3f;
+            body = 1;
+        }
+        cr = v; cg = v * 1.005f; cb = v * 1.02f;
+    });
+}
+
 Image jack(float rr, juce::uint32 seed)
 {
     /* a chrome hex nut on a threaded bushing, the deep hole in it */

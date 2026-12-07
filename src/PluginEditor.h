@@ -21,7 +21,7 @@ struct UiResources
     ~UiResources();
     mz_art::Fonts fonts;
     mz_art::Cache cache;
-    juce::Image plate;
+    juce::Image plate, logo;
 };
 
 class Panel;
