@@ -71,6 +71,16 @@ float jackRoom(const mz_layout::Element &e)
     }
     return room;
 }
+/* the same for a button's name: the room to the next button on its row */
+float buttonRoom(const mz_layout::Element &e, float most)
+{
+    float room = most;
+    for (auto &o : mz_layout::elements) {
+        if ((o.kind != mz_layout::BUTTON && o.kind != mz_layout::BUTTON_PERF) || std::abs(o.y - e.y) > 10.0f || std::abs(o.x - e.x) < 1.0f) continue;
+        room = juce::jmin(room, std::abs(o.x - e.x) - 6.0f);
+    }
+    return room;
+}
 } // namespace
 
 namespace mzp {
@@ -1234,8 +1244,8 @@ void Panel::syncHubs()
 
 void Panel::addSplitter()
 {
-    /* a new splitter in a free spot: right of the name on the PERFORMANCE module (clear of the logo and the frame), then a little off the ones there */
-    static const float spots[][2] = { { 1498.0f, 689.0f }, { 977.0f, 689.0f } };
+    /* a new splitter in a free spot: left of the name on the PERFORMANCE module, then right of it (clear of the logo and the frame), then a little off the ones there */
+    static const float spots[][2] = { { 980.0f, 689.0f }, { 1496.0f, 689.0f } };
     float x = 0, y = 0;
     bool found = false;
     for (auto &sp : spots) {
@@ -1484,7 +1494,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         auto opts = options(e);
         int n = opts.size();
         float span = n == 4 ? 100.0f : 150.0f;
-        auto fopt = fonts.labelFont((e.kind == SELECTOR_VOICES ? 8.8f : 8.8f) * PRINT);
+        auto fopt = fonts.labelFont((e.kind == SELECTOR_VOICES ? 8.4f : 8.8f) * PRINT);
         for (int i = 0; i < n; i++) {
             float a = juce::degreesToRadians(-90.0f - span / 2 + span * (float)i / (float)(n - 1));
             float rad = e.kind == SELECTOR_VOICES ? 1.9f : 1.85f;
@@ -1511,10 +1521,10 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
             for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 36.0f + (float)i * 36.0f, e.y + 20.0f, opts[i], f8, TXT);
             textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT);
         } else if (e.kind == TOGGLE && e.flags == 0) {
-            for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 6.0f + (float)i * 27.0f, e.y + 27.0f, opts[i], fo, TXT);
+            for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 6.0f + (float)i * 27.0f, e.y + 27.0f, opts[i], fo, TXT, 25.0f);
             textAt(g, e.x + 21.0f, e.y + 40.0f, e.label, fL, TXT);
         } else {
-            for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 42.0f + (float)i * 42.0f, e.y + 21.0f, opts[i], fo, TXT);
+            for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 42.0f + (float)i * 42.0f, e.y + 21.0f, opts[i], fo, TXT, 39.0f);
             textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT, 120.0f);
         }
         break;
@@ -1534,12 +1544,12 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         float w = e.size;
         drawCentred(g, cache.get("btn0_" + ds + "_" + juce::String(seed % 7) + "_" + juce::String(w), [&] { return button(w * d, false, seed % 7); }), e.x, e.y, d);
         if (e.kind == BUTTON_PERF) {
-            textAt(g, e.x, e.y + 32.0f, e.label, fL, TXT);
-            textAt(g, e.x, e.y - 30.0f, e.options, fS, TXT);
+            textAt(g, e.x, e.y + 32.0f, e.label, fL, TXT, buttonRoom(e, 96.0f));
+            textAt(g, e.x, e.y - 30.0f, e.options, fS, TXT, buttonRoom(e, 96.0f));
         } else if (juce::String(e.id) == "split")
             textAt(g, e.x, e.y + 30.0f, e.label, fL, TXT);
         else
-            textAt(g, e.x, e.y + w / 2 + 14.0f, e.label, fL, TXT, 96.0f);
+            textAt(g, e.x, e.y + w / 2 + 14.0f, e.label, fL, TXT, buttonRoom(e, 96.0f));
         break;
     }
     case LED: {
