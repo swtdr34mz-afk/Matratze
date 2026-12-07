@@ -1223,8 +1223,8 @@ void Panel::syncHubs()
 
 void Panel::addSplitter()
 {
-    /* a new splitter in a free spot: beside the name on the PERFORMANCE module, then a little off the ones there */
-    static const float spots[][2] = { { 967.0f, 689.0f }, { 1510.0f, 689.0f } };
+    /* a new splitter in a free spot: right of the name on the PERFORMANCE module (clear of the logo and the frame), then a little off the ones there */
+    static const float spots[][2] = { { 1498.0f, 689.0f }, { 977.0f, 689.0f } };
     float x = 0, y = 0;
     bool found = false;
     for (auto &sp : spots) {
