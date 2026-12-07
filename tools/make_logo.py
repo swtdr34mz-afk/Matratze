@@ -51,15 +51,16 @@ while y < H:
     if R.random() < 0.55:
         hd.line([(0, y), (W, y + R.uniform(-4, 4) * U)], fill=(CY if R.random() < 0.7 else BLUE) + (255,), width=1)
     y += R.uniform(9, 16) * U
-out.paste(hatch, (0, 0), ImageChops.multiply(mask.filter(ImageFilter.MinFilter(5)), hatch.getchannel('A').point(lambda v: v * 0.45)))
+out.paste(hatch, (0, 0), ImageChops.multiply(mask.filter(ImageFilter.MinFilter(5)), hatch.getchannel('A').point(lambda v: v * 0.7)))
 
 def stroke(m, colour, width, dx, dy, seed, amp):
     w = wobble(m, amp * U, seed)
     band = ImageChops.subtract(w.filter(ImageFilter.MaxFilter(width * 2 + 1)), w)
     paint(ImageChops.offset(band, dx, dy), colour)
+# (Tom, 7.12.: the colour must read at the panel's size - the logo is drawn ~4x smaller there: thicker, wider apart)
 stroke(mask, (226, 228, 230), 3, 0, 0, 1, 0.35)
-stroke(mask, CY, 2, -3, -3, 2, 0.5)
-stroke(mask, RED, 2, 3, 3, 3, 0.5)
+stroke(mask, CY, 5, -9, -7, 2, 0.6)
+stroke(mask, RED, 5, 9, 7, 3, 0.6)
 d = ImageDraw.Draw(out)
 
 # hair from the letters' tops (kept below the logo's place: the module's top line is close above)

@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- the MATRATZE logo: its red and cyan drawn lines strong enough to read at the panel's size
 - every splitter has its own on/off button (lit cyan when on); off, nothing passes through it, its cables stay plugged
 - the plate lighter, matter and finer; buttons and wheels worn like the knobs; cables hang like real ones (a soft U, no kinks)
 - presets: more body in the low mids, less top (DEEP MATRON, KOPFKISSEN, TIEFSCHLAF SPLIT, RING DER NACHT), BETTKANTE BASS wide
