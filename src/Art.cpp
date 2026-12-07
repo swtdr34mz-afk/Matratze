@@ -695,26 +695,54 @@ void plug(juce::Graphics &g, juce::Point<float> p, Colour c)
  * the hanging arc - one smooth line, no corner where boot and cable meet */
 static std::vector<juce::Point<float>> cablePath(juce::Point<float> a, juce::Point<float> b, float sag, int &bootN)
 {
-    auto bez = [](juce::Point<float> p0, juce::Point<float> c1, juce::Point<float> c2, juce::Point<float> p1, float t) {
-        float u = 1 - t;
-        return p0 * (u * u * u) + c1 * (3 * u * u * t) + c2 * (3 * u * t * t) + p1 * (t * t * t);
+    /* a real cable (Tom, 7.12.: the old curve ran straight down with a kink): a chain of short links with a little
+     * stiffness, pinned at both plugs, hanging under gravity - its slack falls to the lowest place, a cable between a
+     * jack above and one below sags past the lower plug and comes up into it in a soft U. The boots leave the plugs
+     * downward, toward the cable. Same inputs, same shape (it starts from the same guess every time). */
+    using P2 = juce::Point<float>;
+    auto norm = [](P2 v) { float d = v.getDistanceFromOrigin(); return d > 1e-5f ? v / d : P2(0.0f, 1.0f); };
+    const int N = 40;
+    const float dist = a.getDistanceFrom(b), slack = sag * 1.15f;
+    const float seg = (dist + slack) / (float)(N - 1), bl = juce::jmin(seg, 9.0f);
+    const float side = b.x >= a.x ? 1.0f : -1.0f;
+    std::vector<P2> p((size_t)N), q((size_t)N);
+    for (int i = 0; i < N; i++) {
+        float t = (float)i / (float)(N - 1), s = std::sin(3.14159265f * t);
+        p[(size_t)i] = a + (b - a) * t + P2(s * slack * 0.3f * side, s * slack * 0.5f);
+    }
+    q = p;
+    auto pin = [&] {
+        p[0] = a; p[(size_t)N - 1] = b;
+        p[1] = a + norm(p[2] - a + P2(0.0f, seg)) * bl;
+        p[(size_t)N - 2] = b + norm(p[(size_t)N - 3] - b + P2(0.0f, seg)) * bl;
     };
-    float sgn = b.x >= a.x ? 1.0f : -1.0f;
-    juce::Point<float> ax(0.28f * sgn, -1.0f), bx(-0.28f * sgn, -1.0f);
-    ax /= ax.getDistanceFromOrigin();
-    bx /= bx.getDistanceFromOrigin();
-    const float boot = 9.0f;
-    auto a2 = a + ax * boot, b2 = b + bx * boot;
-    float span = std::abs(b2.x - a2.x);
-    auto mid = (a2 + b2) * 0.5f + juce::Point<float>(0.0f, sag);
-    float k = juce::jmin(14.0f, 6.0f + a.getDistanceFrom(b) * 0.1f);
-    std::vector<juce::Point<float>> pts;
-    bootN = 12;
-    for (int i = 0; i < bootN; i++) pts.push_back(a + (a2 - a) * ((float)i / (float)bootN));
-    const int n = 60;
-    for (int i = 0; i <= n; i++) pts.push_back(bez(a2, a2 + ax * k, mid + juce::Point<float>(-sgn * span * 0.3f, 0.0f), mid, (float)i / n));
-    for (int i = 1; i <= n; i++) pts.push_back(bez(mid, mid + juce::Point<float>(sgn * span * 0.3f, 0.0f), b2 + bx * k, b2, (float)i / n));
-    for (int i = 1; i <= bootN; i++) pts.push_back(b2 + (b - b2) * ((float)i / (float)bootN));
+    for (int it = 0; it < 120; it++) {
+        for (int i = 0; i < N; i++) { P2 v = p[(size_t)i] - q[(size_t)i]; q[(size_t)i] = p[(size_t)i]; p[(size_t)i] += v * 0.9f + P2(0.0f, 0.5f); }
+        for (int k = 0; k < 8; k++) {
+            pin();
+            for (int i = 0; i + 1 < N; i++) {
+                P2 d = p[(size_t)i + 1] - p[(size_t)i]; float l = d.getDistanceFromOrigin() + 1e-6f;
+                P2 c = d * ((l - seg) / l * 0.5f); p[(size_t)i] += c; p[(size_t)i + 1] -= c;
+            }
+            for (int i = 0; i + 3 < N; i++) {   /* (stiffness: no sharp folds) */
+                P2 d = p[(size_t)i + 3] - p[(size_t)i]; float l = d.getDistanceFromOrigin() + 1e-6f, m = 2.6f * seg;
+                if (l < m) { P2 c = d * ((l - m) / l * 0.3f); p[(size_t)i] += c; p[(size_t)i + 3] -= c; }
+            }
+        }
+        pin();
+    }
+    /* smooth: Catmull-Rom, four points a link; the first link is the boot */
+    std::vector<P2> pts;
+    const int sub = 4;
+    for (int i = 0; i + 1 < N; i++) {
+        P2 p0 = p[(size_t)juce::jmax(0, i - 1)], p1 = p[(size_t)i], p2 = p[(size_t)i + 1], p3 = p[(size_t)juce::jmin(N - 1, i + 2)];
+        for (int k = 0; k < sub; k++) {
+            float t = (float)k / (float)sub, t2 = t * t, t3 = t2 * t;
+            pts.push_back((p1 * 2.0f + (p2 - p0) * t + (p0 * 2.0f - p1 * 5.0f + p2 * 4.0f - p3) * t2 + (p1 * 3.0f - p0 - p2 * 3.0f + p3) * t3) * 0.5f);
+        }
+    }
+    pts.push_back(b);
+    bootN = sub;
     return pts;
 }
 

@@ -1,7 +1,7 @@
 # Changes
 
 ## Unreleased
-- the plate lighter, matter and finer; buttons and wheels worn like the knobs; long cables hang
+- the plate lighter, matter and finer; buttons and wheels worn like the knobs; cables hang like real ones (a soft U, no kinks)
 - presets: more body in the low mids, less top (DEEP MATRON, KOPFKISSEN, TIEFSCHLAF SPLIT, RING DER NACHT), BETTKANTE BASS wide
 - presets matched once more to the reference takes (warm low mids, little top, wide); the 10 factory sounds in a SIGNATURE folder
 

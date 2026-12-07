@@ -804,7 +804,7 @@ public:
         bool shown = panel.proc.cablesShown.load();
         for (auto &k : panel.proc.cables) {
             auto a = panel.nodePos(k.a), b = panel.nodePos(k.b);
-            float sag = juce::jlimit(12.0f, 230.0f, 10.0f + a.getDistanceFrom(b) * 0.30f);   /* long cables hang (Tom, 7.12.) */
+            float sag = juce::jlimit(12.0f, 120.0f, 10.0f + a.getDistanceFrom(b) * 0.15f);   /* long cables hang, not too far (Tom, 7.12.) */
             art::cable(g, a, b, art::cableColour(k.colour), sag, shown);
         }
         if (panel.dragFrom >= 0) {
