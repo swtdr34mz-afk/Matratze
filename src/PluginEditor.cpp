@@ -1540,19 +1540,25 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
             textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT);
         } else if (e.kind == TOGGLE && e.flags == 0) {
             for (int i = 0; i < opts.size(); i++) {   /* the three positions centred under the switch */
-                float ox = e.x - 27.0f + (float)i * 27.0f;
-                textAt(g, ox, e.y + 27.0f, opts[i], fo, TXT, juce::jmin(25.0f, edgeRoom(e, ox)));
+                float ox = e.x - 30.0f + (float)i * 30.0f;
+                textAt(g, ox, e.y + 27.0f, opts[i], fo, TXT, juce::jmin(26.0f, edgeRoom(e, ox)));
             }
             textAt(g, e.x, e.y + 40.0f, e.label, fL, TXT, edgeRoom(e, e.x));
         } else {
             /* the outer positions come in where the section is narrow (OUTPUT), so no word touches a frame */
             const auto &sec = sections[e.section];
-            float sp = juce::jmin(42.0f, juce::jmin(e.x - sec.x0, sec.x1 - e.x) - 23.0f);
+            float widest = 0.0f;
+            for (auto &o : opts) widest = juce::jmax(widest, textWidth(fo, o));
+            float sp = juce::jmin(juce::jlimit(42.0f, 50.0f, widest + 8.0f), juce::jmin(e.x - sec.x0, sec.x1 - e.x) - 23.0f);
             for (int i = 0; i < opts.size(); i++) {
-                float ox = e.x - sp + (float)i * sp;
-                textAt(g, ox, e.y + 21.0f, opts[i], fo, TXT, juce::jmin(39.0f, edgeRoom(e, ox)));
+                float ox = e.x - sp + (float)i * sp, room = juce::jmin(sp - 5.0f, edgeRoom(e, ox));
+                if (textWidth(fo, opts[i]) * 0.8f > room && opts[i].containsChar(' ')) {   /* too long for its place: two lines */
+                    textAt(g, ox, e.y + 16.0f, opts[i].upToFirstOccurrenceOf(" ", false, false), fo, TXT, room);
+                    textAt(g, ox, e.y + 27.0f, opts[i].fromFirstOccurrenceOf(" ", false, false), fo, TXT, room);
+                } else
+                    textAt(g, ox, e.y + 21.0f, opts[i], fo, TXT, room);
             }
-            textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT, 120.0f);
+            textAt(g, e.x, e.y + 39.0f, e.label, fL, TXT, 120.0f);
         }
         break;
     }
