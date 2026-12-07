@@ -46,3 +46,6 @@ Neuer Chat: zuerst diese Datei lesen, dann `CLAUDE.md`. Tom sagt nur „Weiter m
 - Neue Splitter: links neben dem Logo (980, 689), dann rechts davon (1496, 689); frei von Rahmen und Schriftzug.
 - Achtung: jeder Push bricht den laufenden CI-Build ab – vor dem Zeigen prüfen, dass renders-gui-realism zum letzten Commit gehört.
 - Weiter: hold, kein Merge, kein Release.
+- 7.12 09:00: Tom hat die Testversion gespielt: darf in den Beta-Bereich. Gefixt: Fenster beim ersten Öffnen (FL Studio zu groß), Splitpunkt C3.
+  Beta-Ablauf: PR #3 (beta.yml, nur Workflow) muss nach main (kein Release, auto-release reagiert nur auf VERSION/CHANGES.md),
+  Secret DISCORD_WEBHOOK_BETA im Repo, dann auf PR #2 die Labels `beta` + `mac` setzen. `hold` bleibt.
