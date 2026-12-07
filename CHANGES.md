@@ -1,0 +1,14 @@
+# Changes
+
+## Unreleased
+- [major] MATRATZE 1.0: a semi-modular para / poly synth in the spirit of the Moog Matriarch, as a desktop module
+- four VCOs per voice (16' to 2', triangle / saw / square / narrow pulse, hard sync 1>2>3>4, linear FM, PWM, the PITCH IN cascade)
+- a mixer that saturates past noon, noise; two 24 dB ladder filters (series HP>LP, stereo LP/LP, parallel HP+LP) with SPACING
+- two ADSRs (2 ms to 10 s) with TRIGGER IN and ENV END OUT; the VCAs as AMP ENV, SPLIT (filter envelope left, amp envelope right) or DRONE
+- a dark stereo BBD-style delay: spacing, ping pong, tempo sync, feedback that runs away past 2 o'clock
+- LFO with S/H and noise, LFO 2, three attenuators, two mults; 74 patch points with their normals, every voice its own patch
+- splitters: as many seven-jack rosettes as you like, anywhere on the panel, saved with the sound
+- voice modes 1, 2, 4 paraphonic and POLY 4 / POLY 8, WIDE VOICES across the stereo field, a LOW SPLIT bass voice
+- ARP / SEQ: arpeggiator (ORD, FW/BW, RND, 1-3 octaves), 4 sequences x 3 banks with REC, REST, TIE and RATCHET
+- STUDIO VIEW: a fader for every control; section zoom, any window size, tooltips and the ? button, presets with SAVE / FOLDER / import
+- 10 deep, dark, wide factory sounds, starting with DEEP MATRON

@@ -1,0 +1,10 @@
+build/
+build-*/
+tests/out/
+tests/demo
+tests/demo_asan
+shots/
+*.wav
+.DS_Store
+design/__pycache__/
+tools/__pycache__/

@@ -1,0 +1,97 @@
+# MATRATZE - the plugin (VST3; AU on the Mac; LV2 on Linux) and the standalone app, with JUCE 8.
+#   cmake -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --config Release
+# JUCE comes from GitHub (or -DMZ_JUCE_DIR=/path/to/JUCE).
+cmake_minimum_required(VERSION 3.22)
+
+if(APPLE)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "10.13" CACHE STRING "")
+    if(NOT CMAKE_OSX_ARCHITECTURES)
+        set(CMAKE_OSX_ARCHITECTURES "arm64;x86_64" CACHE STRING "" FORCE)
+    endif()
+endif()
+if(MSVC)
+    set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
+endif()
+
+file(STRINGS VERSION MZ_VERSION LIMIT_COUNT 1)
+project(MATRATZE VERSION ${MZ_VERSION} LANGUAGES C CXX)
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+
+set(MZ_JUCE_DIR "" CACHE PATH "a JUCE checkout (empty: from GitHub)")
+set(MZ_FORMATS "" CACHE STRING "the formats (empty: VST3 and Standalone; AU on the Mac, LV2 on Linux)")
+if(MZ_JUCE_DIR)
+    add_subdirectory(${MZ_JUCE_DIR} juce)
+else()
+    include(FetchContent)
+    FetchContent_Declare(juce
+        GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
+        GIT_TAG 8.0.9
+        GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(juce)
+endif()
+
+if(MZ_FORMATS)
+    set(FORMATS ${MZ_FORMATS})
+else()
+    set(FORMATS VST3 Standalone)
+    if(APPLE)
+        list(APPEND FORMATS AU)
+    elseif(UNIX)
+        list(APPEND FORMATS LV2)
+    endif()
+endif()
+
+juce_add_plugin(Matratze
+    PLUGIN_NAME "MATRATZE"
+    PRODUCT_NAME "MATRATZE"
+    COMPANY_NAME "swtdr34mz"
+    BUNDLE_ID "com.swtdr34mz.matratze"
+    PLUGIN_MANUFACTURER_CODE Swtd
+    PLUGIN_CODE Mtrz
+    FORMATS ${FORMATS}
+    IS_SYNTH TRUE
+    NEEDS_MIDI_INPUT TRUE
+    NEEDS_MIDI_OUTPUT FALSE
+    IS_MIDI_EFFECT FALSE
+    EDITOR_WANTS_KEYBOARD_FOCUS FALSE
+    COPY_PLUGIN_AFTER_BUILD FALSE
+    VST3_CATEGORIES Instrument Synth
+    AU_MAIN_TYPE kAudioUnitType_MusicDevice
+    LV2URI "https://github.com/swtdr34mz-afk/Matratze")
+
+juce_add_binary_data(MZData SOURCES
+    fonts/RobotoCond-Bold.ttf
+    fonts/RobotoCond-ExtraBold.ttf
+    fonts/Roboto-ExtraBold.ttf
+    fonts/RobotoSemiCond-Light.ttf
+    fonts/RobotoSemiCond-SemiBold.ttf
+    assets/plate.jpg)
+
+target_sources(Matratze PRIVATE
+    src/PluginProcessor.cpp
+    src/PluginEditor.cpp
+    src/Art.cpp
+    dsp/matratze.c
+    dsp/params.c
+    dsp/patch.c
+    dsp/presets.c)
+
+target_include_directories(Matratze PRIVATE dsp src)
+
+target_compile_definitions(Matratze PUBLIC
+    JUCE_WEB_BROWSER=0
+    JUCE_USE_CURL=0
+    JUCE_VST3_CAN_REPLACE_VST2=0
+    JUCE_DISPLAY_SPLASH_SCREEN=0
+    JUCE_REPORT_APP_USAGE=0)
+
+target_link_libraries(Matratze
+    PRIVATE
+        MZData
+        juce::juce_audio_utils
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_lto_flags
+        juce::juce_recommended_warning_flags)

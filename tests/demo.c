@@ -1,0 +1,332 @@
+/* SPDX-License-Identifier: MPL-2.0
+ * Copyright (C) 2026 swtdr34mz (MATRATZE) */
+/* The engine's tests: long envelopes really last (release at full: a second after the key the note still sounds),
+ * every factory sound is silent by itself, sounds when played, stays clean (no NaN, no clipping) and is deep, dark and
+ * wide (its correlation and its energy above 4 kHz printed); the filters self-oscillate; CC 74 leaves the CUTOFF knob
+ * free; the cables (a mult, a splitter) sum what is plugged in; LOW SPLIT sends the low notes to the bass voice; the
+ * paraphonic modes spread the notes over the VCOs; REC records; the delay runs away at full feedback; POLY 8's CPU.
+ * Each sound written as a WAV (tests/out).
+ *   cc -O2 -o demo demo.c ../dsp/matratze.c ../dsp/params.c ../dsp/patch.c ../dsp/presets.c -lm */
+#include "../dsp/matratze.h"
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+#define SR 48000
+static int fails = 0;
+static void check(int ok, const char *what)
+{
+    printf("  [%s] %s\n", ok ? " ok " : "FAIL", what);
+    if (!ok) fails++;
+}
+
+static void wav(const char *path, const float *l, const float *r, int n)
+{
+    FILE *f = fopen(path, "wb");
+    if (!f) return;
+    int bytes = n * 4;
+    unsigned char h[44] = { 'R', 'I', 'F', 'F', 0, 0, 0, 0, 'W', 'A', 'V', 'E', 'f', 'm', 't', ' ', 16, 0, 0, 0, 1, 0, 2, 0,
+                            0x80, 0xbb, 0, 0, 0, 0xee, 2, 0, 4, 0, 16, 0, 'd', 'a', 't', 'a', 0, 0, 0, 0 };
+    int riff = 36 + bytes;
+    memcpy(h + 4, &riff, 4);
+    memcpy(h + 40, &bytes, 4);
+    fwrite(h, 1, 44, f);
+    for (int i = 0; i < n; i++) {
+        short s[2] = { (short)lrintf(fmaxf(-1, fminf(1, l[i])) * 32767.0f), (short)lrintf(fmaxf(-1, fminf(1, r[i])) * 32767.0f) };
+        fwrite(s, 2, 2, f);
+    }
+    fclose(f);
+}
+
+static mz_t *with_preset(int i)
+{
+    mz_t *m = mz_new(SR);
+    float v[MZ_NPARAM];
+    mz_cable c[32];
+    int nc = mz_preset_parse(i < 0 ? "" : mz_presets[i].text, v, c, 32);
+    for (int p = 0; p < MZ_NPARAM; p++) mz_set_param(m, p, v[p]);
+    mz_patch pt;
+    mz_patch_build(&pt, c, nc);
+    mz_set_patch(m, &pt);
+    return m;
+}
+static mz_t *with_text(const char *t)
+{
+    mz_t *m = mz_new(SR);
+    float v[MZ_NPARAM];
+    mz_cable c[32];
+    int nc = mz_preset_parse(t, v, c, 32);
+    for (int p = 0; p < MZ_NPARAM; p++) mz_set_param(m, p, v[p]);
+    mz_patch pt;
+    mz_patch_build(&pt, c, nc);
+    mz_set_patch(m, &pt);
+    return m;
+}
+
+static void render(mz_t *m, float *l, float *r, int n)
+{
+    for (int i = 0; i < n; i += 256) mz_render(m, l + i, r + i, n - i < 256 ? n - i : 256);
+}
+static float rms(const float *x, int n)
+{
+    double s = 0;
+    for (int i = 0; i < n; i++) s += (double)x[i] * x[i];
+    return (float)sqrt(s / (n > 0 ? n : 1));
+}
+static float peak(const float *x, int n)
+{
+    float p = 0;
+    for (int i = 0; i < n; i++) p = fmaxf(p, fabsf(x[i]));
+    return p;
+}
+static int allFinite(const float *x, int n)
+{
+    for (int i = 0; i < n; i++)
+        if (!isfinite(x[i])) return 0;
+    return 1;
+}
+static float corr(const float *a, const float *b, int n)
+{
+    double ab = 0, aa = 0, bb = 0;
+    for (int i = 0; i < n; i++) ab += (double)a[i] * b[i], aa += (double)a[i] * a[i], bb += (double)b[i] * b[i];
+    return (float)(ab / sqrt(aa * bb + 1e-20));
+}
+/* the share of the energy above 4 kHz (a simple high-pass: two one-poles) */
+static float hfShare(const float *x, int n)
+{
+    double all = 0, hi = 0;
+    float lp1 = 0, lp2 = 0;
+    float a = 1.0f - expf(-6.2831853f * 4000.0f / SR);
+    for (int i = 0; i < n; i++) {
+        lp1 += (x[i] - lp1) * a;
+        lp2 += (lp1 - lp2) * a;
+        float h = x[i] - lp2;
+        all += (double)x[i] * x[i];
+        hi += (double)h * h;
+    }
+    return (float)(hi / (all + 1e-20));
+}
+
+int main(void)
+{
+    const int N = SR * 6;
+    float *l = calloc(N, sizeof(float)), *r = calloc(N, sizeof(float));
+    if (system("mkdir -p out") != 0) return 2;
+
+    printf("envelopes\n");
+    {
+        mz_t *m = with_text("eg2Release=1 eg1Release=1 eg2Attack=0 vcaMode=0 voiceMode=0");
+        mz_note_on(m, 48, 100);
+        render(m, l, r, SR / 2);
+        mz_note_off(m, 48);
+        render(m, l, r, SR);   /* a second after the key */
+        float after = rms(l + SR - SR / 10, SR / 10);
+        check(after > 0.01f, "release at full: a second after the key the note still sounds");
+        mz_free(m);
+        m = with_text("eg2Attack=1 eg1Attack=1 vcaMode=0 voiceMode=0");
+        mz_note_on(m, 48, 100);
+        render(m, l, r, SR);
+        float a1 = rms(l + SR - SR / 20, SR / 20);
+        render(m, l, r, SR * 4);
+        float a5 = rms(l + SR * 4 - SR / 20, SR / 20);
+        check(a5 > a1 * 2.0f && a1 > 0.0001f, "attack at full: after 1 s still rising, after 5 s much louder");
+        mz_free(m);
+        m = with_text("eg2Decay=0.3 eg2Sustain=0 eg2Attack=0 vcaMode=0 voiceMode=0");
+        mz_note_on(m, 48, 100);
+        render(m, l, r, SR);
+        check(rms(l + SR / 2, SR / 10) < 0.001f, "sustain at zero: a short decay dies away while the key is held");
+        mz_free(m);
+    }
+
+    printf("the factory sounds\n");
+    for (int i = 0; i < mz_npresets; i++) {
+        mz_t *m = with_preset(i);
+        render(m, l, r, SR);
+        float idle = fmaxf(rms(l, SR), rms(r, SR));
+        /* a low chord (around 43-55 Hz the root), then a line */
+        static const int CH[4] = { 31, 43, 50, 55 }, LINE[6] = { 31, 38, 43, 46, 43, 38 };
+        int blk = 256;
+        for (int t = 0; t < N; t += blk) {
+            if (t == 0) for (int k = 0; k < 4; k++) mz_note_on(m, CH[k], 100);
+            if (t == SR * 3 - (SR * 3) % blk) for (int k = 0; k < 4; k++) mz_note_off(m, CH[k]);
+            for (int k = 0; k < 6; k++) {
+                int on = SR * 3 + k * SR / 3, off = on + SR / 4;
+                if (t <= on && on < t + blk) mz_note_on(m, LINE[k], 90);
+                if (t <= off && off < t + blk) mz_note_off(m, LINE[k]);
+            }
+            mz_render(m, l + t, r + t, N - t < blk ? N - t : blk);
+        }
+        char path[128], what[160];
+        snprintf(path, sizeof(path), "out/%02d %s.wav", i + 1, mz_presets[i].name);
+        wav(path, l, r, N);
+        float pk = fmaxf(peak(l, N), peak(r, N)), lv = rms(l, SR * 3);
+        float c = corr(l + SR / 2, r + SR / 2, SR * 2), hf = hfShare(l + SR / 2, SR * 2);
+        printf("    %-18s level %.3f  peak %.2f  L/R corr %.2f  above 4 kHz %.4f %%\n", mz_presets[i].name, lv, pk, c, hf * 100.0f);
+        snprintf(what, sizeof(what), "%s: silent by itself, sounds when played, clean", mz_presets[i].name);
+        check(idle < 1e-5f && lv > 0.02f && pk < 0.99f && allFinite(l, N) && allFinite(r, N), what);
+        if (strcmp(mz_presets[i].name, "INIT") != 0) {
+            snprintf(what, sizeof(what), "%s: deep and dark (almost nothing above 4 kHz), wide", mz_presets[i].name);
+            check(hf < 0.01f && c < 0.9f, what);
+        }
+        mz_free(m);
+    }
+
+    printf("filters\n");
+    {
+        mz_t *m = with_text("mix1=0 mix2=0 mix3=0 mix4=0 res1=0.95 res2=0.95 cutoff=0.6 envAmt=0 vcaMode=0 voiceMode=0 eg2Sustain=1");
+        mz_note_on(m, 60, 100);
+        render(m, l, r, SR);
+        check(rms(l + SR / 2, SR / 2) > 0.01f, "resonance near full: the filter sings by itself");
+        mz_free(m);
+        m = with_text("mix1=0 mix2=0 mix3=0 mix4=0 res1=0.5 res2=0.5 cutoff=0.6 envAmt=0 vcaMode=0 voiceMode=0 eg2Sustain=1");
+        mz_note_on(m, 60, 100);
+        render(m, l, r, SR);
+        check(rms(l + SR / 2, SR / 2) < 0.001f, "resonance at noon: no self-oscillation");
+        mz_free(m);
+        /* CC 74 moves the cutoff around the knob; the knob still works */
+        float a, b;
+        m = with_text("cutoff=0.3 res1=0 res2=0 envAmt=0 voiceMode=0 eg2Sustain=1");
+        mz_cc74(m, 0.9f);
+        mz_note_on(m, 48, 100);
+        render(m, l, r, SR);
+        a = hfShare(l + SR / 2, SR / 2);
+        mz_set_param(m, P_CUTOFF, 0.8f);
+        render(m, l, r, SR);
+        b = hfShare(l + SR / 2, SR / 2);
+        check(b > a * 1.5f, "CC 74 set: the CUTOFF knob still opens the filter");
+        mz_free(m);
+    }
+
+    printf("cables\n");
+    {
+        mz_patch p;
+        mz_cable c[4] = { { J_LFO_WAVE_OUT, J_MULT1_A }, { J_LFO2_TRI_OUT, J_MULT1_B }, { J_MULT1_C, J_CUTOFF1_IN }, { J_OSC1_OUT, J_MULT2_A } };
+        mz_patch_build(&p, c, 4);
+        check(p.patched[J_CUTOFF1_IN] && p.nsrc[J_CUTOFF1_IN] == 2, "a mult: two outputs into it reach the input summed");
+        check(!p.patched[J_CUTOFF2_IN], "an unpatched input keeps its normal");
+        mz_cable h[4] = { { J_OSC1_OUT, (short)mz_hub_node(3, 0) }, { (short)mz_hub_node(3, 2), J_VCF2_IN },
+                          { (short)mz_hub_node(3, 5), J_OSC2_FM }, { (short)mz_hub_node(4, 1), J_VCA1_CV } };
+        mz_patch_build(&p, h, 4);
+        check(p.nsrc[J_VCF2_IN] == 1 && p.src[J_VCF2_IN][0] == J_OSC1_OUT && p.nsrc[J_OSC2_FM] == 1, "a splitter: one output to several inputs");
+        check(p.patched[J_VCA1_CV] && p.nsrc[J_VCA1_CV] == 0, "a cable from an empty splitter: the input is patched with nothing");
+        /* ring modulation through an attenuator's CV IN */
+        mz_t *m = with_preset(7);
+        mz_note_on(m, 43, 100);
+        render(m, l, r, SR);
+        check(rms(l, SR) > 0.01f && allFinite(l, SR), "RING DER NACHT (patched): sounds");
+        mz_free(m);
+        /* an envelope that loops itself: ENV END OUT into its TRIGGER IN */
+        m = with_text("vcaMode=0 voiceMode=0 eg2Attack=0.1 eg2Decay=0.1 eg2Sustain=0 eg2Release=0.2 cable=eg2End>eg2TrigIn");
+        mz_note_on(m, 48, 100);
+        render(m, l, r, SR / 20);
+        mz_note_off(m, 48);
+        render(m, l, r, SR * 2);
+        check(rms(l + SR, SR) > 0.005f, "ENV END OUT into TRIGGER IN: the envelope loops on after the key");
+        mz_free(m);
+    }
+
+    printf("voices\n");
+    {
+        mz_t *m = with_text("voiceMode=4 split=1 splitKey=48 splitLevel=1 eg2Sustain=1");
+        mz_note_on(m, 36, 100);
+        render(m, l, r, SR / 2);
+        mz_ui ui;
+        mz_get_ui(m, &ui);
+        float poly = 0;
+        for (int k = 0; k < 8; k++) poly += ui.voiceLevel[k];
+        check(rms(l, SR / 2) > 0.01f && poly < 0.01f, "LOW SPLIT: a low note plays the bass voice, no poly voice");
+        mz_note_on(m, 60, 100);
+        render(m, l, r, SR / 2);
+        mz_get_ui(m, &ui);
+        poly = 0;
+        for (int k = 0; k < 8; k++) poly += ui.voiceLevel[k];
+        check(poly > 0.05f, "LOW SPLIT: a note above the split plays a poly voice");
+        mz_free(m);
+        /* POLY 8: eight notes, eight voices; its CPU */
+        m = with_preset(0);
+        for (int k = 0; k < 8; k++) mz_note_on(m, 36 + k * 5, 100);
+        clock_t t0 = clock();
+        int secs = 10;
+        for (int s = 0; s < secs; s++) render(m, l, r, SR);
+        double cpu = (double)(clock() - t0) / CLOCKS_PER_SEC / secs * 100.0;
+        mz_get_ui(m, &ui);
+        int lit = 0;
+        for (int k = 0; k < 8; k++) lit += ui.voiceLevel[k] > 0.05f;
+        printf("    POLY 8, eight notes: %.1f %% of one core\n", cpu);
+        check(lit == 8, "POLY 8: eight notes sound in eight voices");
+        check(cpu < 60.0, "POLY 8: well inside real time");
+        mz_free(m);
+        /* PARA 4: four notes spread over the four VCOs */
+        m = with_text("voiceMode=2 mix3=0.5 mix4=0.5");
+        for (int k = 0; k < 4; k++) mz_note_on(m, 48 + k * 4, 100);
+        render(m, l, r, SR / 2);
+        check(rms(l, SR / 2) > 0.01f, "PARA 4: a chord through one filter pair");
+        mz_free(m);
+    }
+
+    printf("arp, seq, delay\n");
+    {
+        mz_t *m = with_text("voiceMode=4 arpMode=2 eg2Sustain=1");
+        mz_note_on(m, 48, 100); mz_note_off(m, 48);
+        mz_note_on(m, 55, 100); mz_note_off(m, 55);
+        mz_seq_rest(m);
+        mz_note_on(m, 60, 100); mz_note_off(m, 60);
+        mz_seq_tie(m);
+        mz_seq *q = mz_sequence(m, 0, 0);
+        check(q->len == 5 && q->note[0] == 48 && q->note[2] == -1 && q->tie[3], "REC: notes, a rest and a tie recorded");
+        mz_set_param(m, P_ARP_MODE, 1);
+        mz_set_param(m, P_PLAY, 1);
+        render(m, l, r, SR * 2);
+        check(rms(l, SR * 2) > 0.005f, "SEQ + PLAY: the sequence plays by itself");
+        mz_free(m);
+        m = with_text("voiceMode=4 play=1 arpRate=0.8 eg2Sustain=1");
+        mz_note_on(m, 48, 100);
+        mz_note_on(m, 52, 100);
+        render(m, l, r, SR);
+        check(rms(l, SR) > 0.005f, "ARP + PLAY: held notes arpeggiated");
+        mz_free(m);
+        m = with_text("voiceMode=0 dlyFeedback=0.95 dlyMix=0.6 eg2Release=0.1");
+        mz_note_on(m, 48, 100);
+        render(m, l, r, SR / 4);
+        mz_note_off(m, 48);
+        render(m, l, r, SR * 4);
+        check(rms(l + SR * 3, SR) > 0.002f && allFinite(l, SR * 4) && peak(l, SR * 4) < 0.99f, "delay at high feedback: runs away, stays within bounds");
+        mz_free(m);
+    }
+
+    printf("fuzz\n");
+    {
+        /* every parameter at random, notes in between, a random patch now and then (as a host's fuzz test does) */
+        srand(7);
+        mz_t *m = mz_new(SR);
+        int ok = 1;
+        for (int round = 0; round < 400; round++) {
+            for (int k = 0; k < 6; k++) {
+                int p = rand() % MZ_NPARAM;
+                mz_set_param(m, p, mz_params[p].lo + (mz_params[p].hi - mz_params[p].lo) * (float)rand() / (float)RAND_MAX);
+            }
+            if (round % 25 == 0) {
+                mz_cable c[8];
+                for (int k = 0; k < 8; k++) c[k].a = (short)(rand() % MZ_NNODE), c[k].b = (short)(rand() % MZ_NNODE);
+                mz_patch pt;
+                mz_patch_build(&pt, c, 8);
+                mz_set_patch(m, &pt);
+            }
+            int n = rand() % 128;
+            if (rand() % 2) mz_note_on(m, n, 1 + rand() % 127);
+            else mz_note_off(m, n);
+            if (rand() % 7 == 0) mz_seq_rest(m), mz_seq_tie(m), mz_seq_ratchet(m), mz_tap(m);
+            mz_render(m, l, r, 1 + rand() % 700);
+            ok &= allFinite(l, 64) && allFinite(r, 64);
+        }
+        check(ok, "fuzz: random parameters, notes and cables - no crash, no NaN");
+        mz_free(m);
+    }
+
+    printf("\n%s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
+    free(l);
+    free(r);
+    return fails ? 1 : 0;
+}
