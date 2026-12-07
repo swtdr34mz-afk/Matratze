@@ -60,6 +60,17 @@ void textAt(juce::Graphics &g, float x, float y, const juce::String &s, const ju
     ga.draw(g, juce::AffineTransform::scale(sx, 1.0f).translated(x - bb.getWidth() * sx * 0.5f - bb.getX() * sx, y + (asc - desc) * 0.5f - 0.0f));
 }
 float textWidth(const juce::Font &f, const juce::String &s) { return juce::GlyphArrangement::getStringWidth(f, s); }
+/* the room a jack's label has: half the way to the next labelled jack on its row, both sides, so names never touch */
+float jackRoom(const mz_layout::Element &e)
+{
+    float room = 70.0f;
+    for (auto &o : mz_layout::elements) {
+        if (&o == &e || (o.kind != mz_layout::JACK_IN && o.kind != mz_layout::JACK_OUT) || o.label == nullptr || o.label[0] == 0) continue;
+        if (std::abs(o.y - e.y) > 10.0f || std::abs(o.x - e.x) < 1.0f) continue;
+        room = juce::jmin(room, std::abs(o.x - e.x) - 6.0f);
+    }
+    return room;
+}
 } // namespace
 
 namespace mzp {
@@ -1408,7 +1419,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
     using namespace art;
     auto &fonts = res.fonts;
     auto &cache = res.cache;
-    auto fL = fonts.labelFont(8.6f * PRINT), fS = fonts.labelFont(7.6f * PRINT), fo = fonts.labelFont(7.8f * PRINT);
+    auto fL = fonts.labelFont(10.0f * PRINT), fS = fonts.labelFont(9.3f * PRINT), fo = fonts.labelFont(8.6f * PRINT);
     juce::uint32 seed = 100u + (juce::uint32)index;
     auto ds = juce::String(std::lround(d * 100.0f));
     auto ticks = [&](float x, float y, float r, int n) {
@@ -1426,13 +1437,13 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         juce::String lab(e.label);
         if (lab.isNotEmpty()) {
             if (e.kind == JACK_OUT) {
-                float tw0 = textWidth(fS, lab), tw = juce::jmin(tw0, juce::jmax(48.0f, tw0 * 0.78f));
+                float room = jackRoom(e), tw0 = textWidth(fS, lab), tw = juce::jmin(tw0, juce::jmax(room - 4.8f, tw0 * 0.78f));
                 auto box = juce::Rectangle<float>(tw + 4.8f, fS.getAscent() * 0.72f + 4.8f).withCentre({ e.x, e.y + 18.0f });
                 g.setColour(Colour(210, 212, 214));
                 g.fillRect(box);
-                textAt(g, e.x, e.y + 18.0f, lab, fS, DARK, 48.0f);
+                textAt(g, e.x, e.y + 18.0f, lab, fS, DARK, room - 4.8f);
             } else
-                textAt(g, e.x, e.y + 18.0f, lab, fS, TXT, 50.0f);
+                textAt(g, e.x, e.y + 18.0f, lab, fS, TXT, jackRoom(e));
         }
         break;
     }
@@ -1447,13 +1458,13 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
             arc.addCentredArc(e.x, e.y, rr, rr, 0.0f, juce::degreesToRadians(305.0f), juce::degreesToRadians(415.0f), true);
             g.setColour(LINE);
             g.strokePath(arc, juce::PathStrokeType(1.0f));
-            auto f7 = fonts.labelFont(7.5f * PRINT);
+            auto f7 = fonts.labelFont(8.6f * PRINT);
             textAt(g, e.x, e.y - rr - 7.0f, "0", f7, TXT);
             textAt(g, e.x - rr * 0.95f, e.y - rr * 0.55f, "-", f7, TXT);
             textAt(g, e.x + rr * 0.95f, e.y - rr * 0.55f, "+", f7, TXT);
         }
         if (e.kind == KNOB_CUT) {
-            auto fsm = fonts.labelFont(7.8f * PRINT);
+            auto fsm = fonts.labelFont(8.6f * PRINT);
             const std::pair<const char *, float> hz[4] = { { "20Hz", 150.0f }, { "200Hz", 215.0f }, { "2kHz", 325.0f }, { "20kHz", 30.0f } };
             for (auto &h : hz) {
                 float a = juce::degreesToRadians(h.second);
@@ -1473,7 +1484,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         auto opts = options(e);
         int n = opts.size();
         float span = n == 4 ? 100.0f : 150.0f;
-        auto fopt = fonts.labelFont((e.kind == SELECTOR_VOICES ? 8.4f : 8.2f) * PRINT);
+        auto fopt = fonts.labelFont((e.kind == SELECTOR_VOICES ? 8.8f : 8.8f) * PRINT);
         for (int i = 0; i < n; i++) {
             float a = juce::degreesToRadians(-90.0f - span / 2 + span * (float)i / (float)(n - 1));
             float rad = e.kind == SELECTOR_VOICES ? 1.9f : 1.85f;
@@ -1496,7 +1507,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
     case TOGGLE: case TOGGLE_H: case TOGGLE_OCT: {
         auto opts = options(e);
         if (e.kind == TOGGLE_OCT) {
-            auto f8 = fonts.labelFont(8.2f * PRINT);
+            auto f8 = fonts.labelFont(8.8f * PRINT);
             for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 36.0f + (float)i * 36.0f, e.y + 20.0f, opts[i], f8, TXT);
             textAt(g, e.x, e.y + 34.0f, e.label, fL, TXT);
         } else if (e.kind == TOGGLE && e.flags == 0) {
@@ -1513,7 +1524,7 @@ void Panel::paintElementStatic(juce::Graphics &g, const Element &e, float d, int
         g.setColour(Colour(206, 208, 210));
         g.fillRect(juce::Rectangle<float>(bw, bw).withCentre({ e.x, e.y }));
         textAt(g, e.x, e.y - bw / 2 + 13.0f, e.label, fonts.headingFont(9.2f * PRINT), DARK);
-        auto f7 = fonts.labelFont(7.6f * PRINT);
+        auto f7 = fonts.labelFont(8.6f * PRINT);
         auto opts = options(e);
         for (int i = 0; i < opts.size(); i++) textAt(g, e.x - 14.0f + (float)i * 14.0f, e.y + 18.0f, opts[i], f7, DARK);
         textAt(g, e.x, e.y + 31.0f, "VOICE MODE", fL, DARK);
@@ -1602,7 +1613,7 @@ void Panel::paintPerformanceStatic(juce::Graphics &g, float d)
     textAt(g, cx, y0 + 112.0f, "SEMI-MODULAR PARA / POLY SYNTHESIZER", fonts.subFont(13.0f), TXT);
     g.setColour(LINE.withAlpha(0.78f));
     g.drawLine(x0 + 20.0f, y0 + 132.0f, x1 - 20.0f, y0 + 132.0f, 1.0f);
-    auto fL = fonts.labelFont(8.6f * PRINT);
+    auto fL = fonts.labelFont(10.0f * PRINT);
     auto sub = [&](float xa, float ya, float xb, float yb, const char *title) {
         g.setColour(LINE.withAlpha(0.78f));
         g.drawRoundedRectangle(xa, ya, xb - xa, yb - ya, 3.0f, 1.0f);
