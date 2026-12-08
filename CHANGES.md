@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.4
 - Fixed: on systems set to a language that writes decimals with a comma (Polish, German, French ...), the presets loaded with the filter closed and some stayed silent - they now load correctly in every language (Linux especially)
 
 ## 1.0.3
