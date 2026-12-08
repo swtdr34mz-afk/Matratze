@@ -8,6 +8,29 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* Reads a number like "0.75", "-12", "1e-3" with a '.' always - unlike atof, whatever the
+   system's language (with a comma locale such as Polish, atof("0.75") gives 0). */
+static double swtd_num(const char *s)
+{
+    double sign = 1.0, v = 0.0, scale = 1.0;
+    while (*s == ' ') s++;
+    if (*s == '-') { sign = -1.0; s++; } else if (*s == '+') s++;
+    while (*s >= '0' && *s <= '9') v = v * 10.0 + (*s++ - '0');
+    if (*s == '.' || *s == ',') {
+        s++;
+        while (*s >= '0' && *s <= '9') { scale *= 0.1; v += (*s++ - '0') * scale; }
+    }
+    if (*s == 'e' || *s == 'E') {
+        int es = 1, e = 0;
+        s++;
+        if (*s == '-') { es = -1; s++; } else if (*s == '+') s++;
+        while (*s >= '0' && *s <= '9') e = e * 10 + (*s++ - '0');
+        while (e-- > 0) v = es > 0 ? v * 10.0 : v / 10.0;
+    }
+    return sign * v;
+}
+
+
 const mz_preset mz_presets[] = {
     { "DEEP MATRON",
       "voiceMode=3 osc1Oct=0 osc2Oct=1 osc3Oct=2 osc4Oct=1 osc1Wave=1 osc2Wave=1 osc3Wave=2 osc4Wave=2 osc2Freq=0.14 "
@@ -123,7 +146,7 @@ int mz_preset_parse(const char *text, float *params, mz_cable *cables, int maxCa
             continue;
         }
         int p = mz_param_find(tok);
-        if (p >= 0) params[p] = (float)atof(val);
+        if (p >= 0) params[p] = (float)swtd_num(val);
     }
     return nc;
 }
