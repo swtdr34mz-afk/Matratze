@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- ROUND ROBIN (STUDIO VIEW, SETTINGS) as on the Matriarch: OFF - a new note takes the lowest free oscillator; ON - each new note goes to the next oscillator in turn, so arpeggios walk through four different timbres; ON+RESET - the same, starting from oscillator 1 at every PLAY and every pass of the sequence
 
 ## 1.0.2
 - ARP/SEQ switches (MODE, DIRECTION, OCT / BANK) and the horizontal switches answer exactly on the names printed under them again; a click on a lever steps to the next position

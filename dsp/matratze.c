@@ -69,6 +69,7 @@ struct mz {
     voice_t v[NV];
     float gout[MZ_NJACK];
     int ageCounter;
+    int rrNext;              /* ROUND ROBIN: the oscillator the next new note goes to */
     unsigned rnd;
 
     /* modulation */
@@ -234,6 +235,7 @@ void mz_reset(mz_t *m)
     memset(m->dlp2, 0, sizeof(m->dlp2));
     memset(m->dhp, 0, sizeof(m->dhp));
     m->nkeys = m->nplay = m->narp = m->nsplit = 0;
+    m->rrNext = 0;
     for (int k = 0; k < 4; k++) m->slotNote[k] = -1, m->slotHeld[k] = 0, m->slotAge[k] = 0;
     m->arpNote = -1;
     m->arpGateLeft = 0;
@@ -354,8 +356,19 @@ static void paraAssign(mz_t *m, int newNote, int newVel)
             if (m->slotHeld[s] && m->slotNote[s] == n) has = 1;
         if (has) continue;
         int best = -1;
-        for (int s = 0; s < slots; s++)
-            if (!m->slotHeld[s] && (best < 0 || m->slotAge[s] < m->slotAge[best])) best = s;
+        if (m->p[P_ROUND_ROBIN] > 0.5f) {
+            /* ROUND ROBIN (as the Matriarch's global setting): each new note goes to the next oscillator in turn,
+             * 1-2-3-4-1..., skipping the ones still held */
+            for (int t = 0; t < slots && best < 0; t++) {
+                int s = (m->rrNext + t) % slots;
+                if (!m->slotHeld[s]) best = s;
+            }
+            if (best >= 0) m->rrNext = (best + 1) % slots;
+        } else {
+            /* OFF: a new note takes the lowest free oscillator (1 first) */
+            for (int s = 0; s < slots && best < 0; s++)
+                if (!m->slotHeld[s]) best = s;
+        }
         if (best < 0) {
             best = 0;
             for (int s = 1; s < slots; s++)
@@ -594,6 +607,7 @@ static void arpStep(mz_t *m)
         mz_seq *q = curSeq(m);
         if (q->len <= 0) { arpNoteOff(m); return; }
         int s = m->seqStep % q->len;
+        if (s == 0 && (int)lroundf(m->p[P_ROUND_ROBIN]) == 2) m->rrNext = 0;   /* ON+RESET: each pass of the sequence from oscillator 1 */
         int prevTie = s > 0 ? q->tie[s - 1] : (q->len > 0 ? q->tie[q->len - 1] : 0);
         m->seqStep = (s + 1) % q->len;
         int transpose = m->narp > 0 ? m->arpKeys[m->narp - 1].n - 60 : 0;
@@ -659,6 +673,7 @@ static void arpTick(mz_t *m, float clockIn, int clockPatched)
         m->arpIndex = 0;
         m->seqStep = 0;
         m->playWas = 1;
+        if ((int)lroundf(m->p[P_ROUND_ROBIN]) == 2) m->rrNext = 0;   /* ON+RESET: every run starts on oscillator 1 */
     }
     double bpm = m->hostBpm > 0.0 ? m->hostBpm : m->bpm;
     m->stepLen = mz_div_beats[mz_arp_div(m->ps[P_ARP_RATE])] * 60.0 / bpm * m->sr;

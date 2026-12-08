@@ -87,7 +87,8 @@ enum { MZ_KNOB, MZ_BIP, MZ_CHOICE, MZ_BOOL, MZ_INT };
     X(P_BEND_RANGE, "bendRange", "BEND RANGE", 1, 12, 2, MZ_INT, 0) \
     X(P_KB_OCTAVE, "kbOctave", "KB OCTAVE", -2, 2, 0, MZ_INT, 0) \
     X(P_VELOCITY, "velocity", "VELOCITY", 0, 1, 0.3f, MZ_KNOB, 0) \
-    X(P_DRIFT, "drift", "ANALOG DRIFT", 0, 1, 0.35f, MZ_KNOB, 0)
+    X(P_DRIFT, "drift", "ANALOG DRIFT", 0, 1, 0.35f, MZ_KNOB, 0) \
+    X(P_ROUND_ROBIN, "roundRobin", "ROUND ROBIN", 0, 2, 0, MZ_CHOICE, "OFF|ON|ON+RESET")
 
 #define MZ_ENUM(e, id, name, lo, hi, def, kind, ch) e,
 enum { MZ_PARAMS(MZ_ENUM) MZ_NPARAM };
