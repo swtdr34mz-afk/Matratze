@@ -243,6 +243,34 @@ int main(void)
     }
 
     printf("voices\n");
+    {   /* ROUND ROBIN: OFF - one note after another always on oscillator 1; ON - 1, 2, 3, 4 in turn. Each oscillator an
+         * octave apart, so the pitch heard tells which one played */
+        int got[2][5];
+        for (int mode = 0; mode < 2; mode++) {
+            char t[200];
+            snprintf(t, sizeof t, "voiceMode=2 roundRobin=%d osc1Oct=0 osc2Oct=1 osc3Oct=2 osc4Oct=3 osc1Wave=0 osc2Wave=0 osc3Wave=0 "
+                     "osc4Wave=0 mix1=0.5 mix2=0.5 mix3=0.5 mix4=0.5 cutoff=1 eg2Sustain=1 drift=0 dlyMix=0", mode);
+            mz_t *m = with_text(t);
+            for (int k = 0; k < 5; k++) {
+                mz_note_on(m, 48, 100);
+                render(m, l, r, SR / 5);
+                float f0 = 440.0f * powf(2.0f, (48 - 69 - 12) / 12.0f), best = 0.0f;
+                got[mode][k] = -1;
+                for (int o = 0; o < 4; o++) {
+                    float lv = tone(l + SR / 10, SR / 10, f0 * (float)(1 << o));
+                    if (lv > best) best = lv, got[mode][k] = o;
+                }
+                mz_note_off(m, 48);
+                render(m, l, r, SR / 2);
+            }
+            mz_free(m);
+        }
+        printf("    round robin OFF: %d %d %d %d %d, ON: %d %d %d %d %d\n", got[0][0], got[0][1], got[0][2], got[0][3], got[0][4],
+               got[1][0], got[1][1], got[1][2], got[1][3], got[1][4]);
+        check(got[0][0] == got[0][1] && got[0][1] == got[0][2] && got[0][2] == got[0][3], "ROUND ROBIN OFF: single notes always on the same oscillator");
+        check(got[1][0] != got[1][1] && got[1][1] != got[1][2] && got[1][2] != got[1][3] && got[1][0] == got[1][4],
+              "ROUND ROBIN ON: single notes go round the four oscillators");
+    }
     {   /* PARA 4 like the hardware: hold a bass, play a melody above it - each key its own VCO */
         mz_t *m = with_text("voiceMode=2 osc1Oct=1 osc2Oct=1 osc3Oct=1 osc4Oct=1 osc1Wave=1 osc2Wave=1 osc3Wave=1 osc4Wave=1 "
                             "mix1=0.5 mix2=0.5 mix3=0.5 mix4=0.5 cutoff=1 eg1Sustain=1 eg2Sustain=1 eg2Release=0.6 drift=0 "

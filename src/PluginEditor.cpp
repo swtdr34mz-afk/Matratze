@@ -1127,7 +1127,7 @@ public:
             { { "ARP / SEQ", { "arpRate", "arpMode", "arpDir", "arpOct", "seqNum", "play", "hold" } },
               { "PERFORMANCE", { "glide", "voiceMode", "wide", "split", "splitKey", "splitOct", "splitLevel", "modWheel" } },
               { "UTILITIES", { "att1", "att2", "att3", "lfo2Rate" } },
-              { "SETTINGS", { "paraUnison", "bendRange", "kbOctave", "velocity", "drift" } } },
+              { "SETTINGS", { "paraUnison", "roundRobin", "bendRange", "kbOctave", "velocity", "drift" } } },
         };
         float rowH = (float)getHeight() / 3.0f;
         for (size_t r = 0; r < rows.size(); r++) {
