@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.2
 - ARP/SEQ switches (MODE, DIRECTION, OCT / BANK) and the horizontal switches answer exactly on the names printed under them again; a click on a lever steps to the next position
 
 ## 1.0.1
