@@ -8,6 +8,7 @@
  * Each sound written as a WAV (tests/out).
  *   cc -O2 -o demo demo.c ../dsp/matratze.c ../dsp/params.c ../dsp/patch.c ../dsp/presets.c -lm */
 #include "../dsp/matratze.h"
+#include <locale.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -123,6 +124,22 @@ int main(void)
 
     check(mz_params[P_SPLIT_KEY].def == 60.0f, "the split point starts at C3 (MIDI 60)");
     check(mz_params[P_WIDE].def == 0.0f, "WIDE VOICES starts at 0");
+    {   /* a preset reads the same under a language with a comma for decimals (Polish, German ...) */
+        const char *t = "cutoff=0.75 cutoffAmt=0.25";
+        float a[MZ_NPARAM], b[MZ_NPARAM];
+        mz_cable cb[4];
+        const char *comma[] = {"pl_PL.UTF-8", "de_DE.UTF-8", "fr_FR.UTF-8"};
+        for (int i = 0; i < 3; i++)
+            if (setlocale(LC_ALL, comma[i])) {
+                setlocale(LC_ALL, "C");
+                memset(a, 0, sizeof a); mz_preset_parse(t, a, cb, 4);
+                setlocale(LC_ALL, comma[i]);
+                memset(b, 0, sizeof b); mz_preset_parse(t, b, cb, 4);
+                setlocale(LC_ALL, "C");
+                check(memcmp(a, b, sizeof a) == 0, "presets read the same under a comma language");
+                break;
+            }
+    }
     printf("envelopes\n");
     {
         mz_t *m = with_text("eg2Release=1 eg1Release=1 eg2Attack=0 vcaMode=0 voiceMode=0");

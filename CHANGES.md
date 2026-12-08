@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- Fixed: on systems set to a language that writes decimals with a comma (Polish, German, French ...), the presets loaded with the filter closed and some stayed silent - they now load correctly in every language (Linux especially)
 
 ## 1.0.3
 - ROUND ROBIN (STUDIO VIEW, SETTINGS) as on the Matriarch: OFF - a new note takes the lowest free oscillator; ON - each new note goes to the next oscillator in turn, so arpeggios walk through four different timbres; ON+RESET - the same, starting from oscillator 1 at every PLAY and every pass of the sequence
