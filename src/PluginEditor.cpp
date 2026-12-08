@@ -291,11 +291,21 @@ public:
         cx = x.x;
         cy = x.kind == PARA_BOX ? x.y + 4.0f : x.y;
         int n = opts.size();
+        /* the positions' names exactly where the panel prints them (paintElementStatic: ARP/SEQ 30 apart and centred
+         * under the lever; the horizontal switches spaced to their words and their section) */
+        float sp = 42.0f;
+        if (x.kind == TOGGLE_H || (x.kind == TOGGLE && x.flags != 0)) {
+            auto fo = panel.res.fonts.labelFont(8.6f * PRINT);
+            float widest = 0.0f;
+            for (auto &o : opts) widest = juce::jmax(widest, textWidth(fo, o));
+            const auto &sec = sections[x.section];
+            sp = juce::jmin(juce::jlimit(42.0f, 50.0f, widest + 8.0f), juce::jmin(x.x - sec.x0, sec.x1 - x.x) - 23.0f);
+        }
         for (int i = 0; i < n; i++) {
-            if (x.kind == TOGGLE && x.flags == 0) labelX.push_back(x.x - 6.0f + (float)i * 27.0f);
+            if (x.kind == TOGGLE && x.flags == 0) labelX.push_back(x.x - 30.0f + (float)i * 30.0f);
             else if (x.kind == TOGGLE_OCT) labelX.push_back(x.x - 36.0f + (float)i * 36.0f);
             else if (x.kind == PARA_BOX) labelX.push_back(x.x - 14.0f + (float)i * 14.0f);
-            else labelX.push_back(x.x - 42.0f + (float)i * 42.0f);
+            else labelX.push_back(x.x - sp + (float)i * sp);
         }
         float x0 = juce::jmin(labelX.front(), cx) - 16.0f, x1 = juce::jmax(labelX.back(), cx) + 16.0f;
         setBounds(juce::Rectangle<float>(x0, cy - 30.0f, x1 - x0, 58.0f).getSmallestIntegerContainer());
@@ -334,8 +344,9 @@ public:
         int best = 0;
         for (size_t k = 1; k < labelX.size(); k++)
             if (std::abs(x - labelX[k]) < std::abs(x - labelX[(size_t)best])) best = (int)k;
-        /* a click on the lever itself: the next position */
-        if (std::abs(x - cx) < 9.0f && el().kind != TOGGLE) best = (index() + 1) % opts.size();
+        /* a click on the lever itself (above the names): the next position */
+        float y = e.position.y + (float)getY();
+        if (std::abs(x - cx) < 11.0f && y < cy + 12.0f) best = (index() + 1) % opts.size();
         begin();
         if (el().kind == PARA_BOX) panel.paraShown = (float)best;
         setValue(mz_params[param].lo + (float)best);
