@@ -32,6 +32,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout MzProcessor::createLayout()
                 juce::AudioParameterFloatAttributes().withStringFromValueFunction([i](float v, int) { return valueText(i, v); })));
         }
     }
+    /* VCM (not part of a sound: the instrument's own voice cards, for every sound; 0 = off) */
+    layout.add(std::make_unique<juce::AudioParameterFloat>(juce::ParameterID{ "vcm", 1 }, "VCM", juce::NormalisableRange<float>(0.0f, 100.0f, 1.0f), 0.0f,
+                                                           juce::AudioParameterFloatAttributes().withLabel("%")));
     return layout;
 }
 
@@ -123,6 +126,7 @@ void MzProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         buffer.clear();
         return;
     }
+    if (auto *vcmp = apvts.getRawParameterValue("vcm")) mz_vcm(engine, vcmp->load() / 100.0f);   /* (VCM) */
     if (patchPending.load()) {
         const juce::SpinLock::ScopedTryLockType pl(patchLock);
         if (pl.isLocked()) {

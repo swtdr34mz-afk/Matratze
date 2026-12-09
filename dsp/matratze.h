@@ -50,6 +50,7 @@ void mz_seq_tie(mz_t *m);
 void mz_seq_ratchet(mz_t *m);
 
 void mz_render(mz_t *m, float *left, float *right, int n);
+void mz_vcm(mz_t *m, float amount);   /* VCM 0..1: each voice its own fixed character (0: all alike) */
 
 /* the sequences (saved with the project and the presets) */
 mz_seq *mz_sequence(mz_t *m, int bank, int num);

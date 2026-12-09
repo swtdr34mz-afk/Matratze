@@ -1024,9 +1024,21 @@ public:
         juce::PopupMenu m;
         m.addItem(1, "Open the presets folder");
         m.addItem(2, "Import presets (.mzp or .zip)...");
+        {   /* VCM: each voice its own small, fixed character, as on an instrument built from voice cards */
+            juce::PopupMenu vm;
+            const float vcur = panel.proc.apvts.getRawParameterValue("vcm")->load();
+            for (int k = 0; k <= 4; k++)
+                vm.addItem(900100 + k, k == 0 ? juce::String("OFF") : juce::String(k * 25) + " %", true, std::abs(vcur - (float)(k * 25)) < 12.5f);
+            m.addSeparator();
+            m.addSubMenu("VCM (each voice its own character)", vm);
+        }
         juce::Component::SafePointer<Header> sp(this);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this), [sp](int r) {
             if (!sp) return;
+            if (r >= 900100 && r <= 900104) {
+                if (auto *vp = sp->panel.proc.apvts.getParameter("vcm")) vp->setValueNotifyingHost(vp->convertTo0to1((float)((r - 900100) * 25)));
+                return;
+            }
             if (r == 1) pfio::open(MzProcessor::presetFolder());
             if (r == 2)
                 pfio::choose(*sp, MzProcessor::presetFolder(), ".mzp", "preset", [sp] { if (sp) { sp->panel.proc.loadUserPresets(); sp->repaint(); } });
