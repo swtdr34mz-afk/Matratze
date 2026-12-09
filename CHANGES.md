@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.0.5
 - New: VCM (the presets folder menu): every voice gets its own small, fixed character - a few cents off, a filter a little brighter or darker, a touch louder or quieter - like a real instrument built from voice cards. OFF by default, so existing sounds stay as they are
 - New: CLAP version in every download (Windows: put the .clap into C:\Program Files\Common Files\CLAP, Linux: ~/.clap; the Mac installer does it for you)
 <!-- no-announce -->
