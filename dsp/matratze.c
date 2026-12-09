@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MATRATZE) */
 #include "matratze.h"
+#include "swtd_vcm.h"
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -67,6 +68,8 @@ struct mz {
     int anyPatch;
     unsigned char isG[MZ_NJACK];
     voice_t v[NV];
+    swtd_vcm_card_t vcm[NV];   /* VCM: each voice its own fixed character */
+    float vcm_amt;
     float gout[MZ_NJACK];
     int ageCounter;
     int rrNext;              /* ROUND ROBIN: the oscillator the next new note goes to */
@@ -166,6 +169,8 @@ mz_t *mz_new(float sr)
 {
     mz_t *m = (mz_t *)calloc(1, sizeof(mz_t));
     if (!m) return NULL;
+    m->vcm_amt = -1.0f;
+    mz_vcm(m, 0.0f);
     for (int i = 0; i < MZ_NPARAM; i++)
         m->p[i] = m->ps[i] = mz_params[i].def;
     for (int j = 0; j < MZ_NJACK; j++)
@@ -797,6 +802,7 @@ static inline float jin(const mz_t *m, const voice_t *v, int j, float normal)
 
 typedef struct {
     envc_t e1, e2;
+    envc_t ve1[NV], ve2[NV];   /* (the envelopes as each voice's card has them) */
     float glideC, mixG[5], cutOct, res1, res2, envAmt, kb, spacing, bend, lfoPitch, lfoCut, lfoPw;
     int fmode, vcaMode, assign, oct[4], wave[4], sync[4];
     float freq[4], vel, drift, cc74Oct, wide;
@@ -813,7 +819,9 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     v->trigInPrev[0] = t1;
     v->trigInPrev[1] = t2;
     v->trig = 0;
-    float e1 = envRun(&v->eg1, &c->e1, g1, tr1, sr), e2 = envRun(&v->eg2, &c->e2, g2, tr2, sr);
+    const int vi = (int)(v - m->v);
+    const swtd_vcm_card_t *vk = &m->vcm[vi];
+    float e1 = envRun(&v->eg1, &c->ve1[vi], g1, tr1, sr), e2 = envRun(&v->eg2, &c->ve2[vi], g2, tr2, sr);
     o[J_EG1_OUT] = e1 * 8.0f;
     o[J_EG2_OUT] = e2 * 8.0f;
     o[J_EG1_END] = v->eg1.endTimer > 0 ? 5.0f : 0.0f;
@@ -849,7 +857,7 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     for (int k = 0; k < 4; k++) {
         int pj = J_OSC1_PITCH + k * 4;
         pin = jin(m, v, pj, pin);                         /* (PITCH IN: into the next VCO too, until one is patched) */
-        float semis = v->pitch[k] + (float)(c->oct[k] - 1) * 12.0f + c->freq[k] + c->bend + pin * 12.0f + v->drift[k] * c->drift;
+        float semis = v->pitch[k] + (float)(c->oct[k] - 1) * 12.0f + c->freq[k] + c->bend + pin * 12.0f + v->drift[k] * c->drift + vk->cents * 0.01f;
         int assigned = c->assign == 1 || (c->assign == 0 && (k == 0 || k == 2)) || (c->assign == 2 && (k == 1 || k == 3));
         if (assigned) semis += lfo * c->lfoPitch;
         float f = pitchHz(semis);
@@ -911,13 +919,13 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     float c2 = jin(m, v, J_CUTOFF2_IN, c1);               /* (CUTOFF 1 IN is normalled to CUTOFF 2 IN) */
     float amt = clampf(c->envAmt + jin(m, v, J_ENVAMT_IN, 0.0f) / 5.0f, -1.0f, 1.0f);
     float base = c->cutOct + c->kb * (v->pitch[0] - 60.0f) / 12.0f + amt * e1 * 8.0f + lfo * c->lfoCut + c->cc74Oct;
-    float f1 = exp2f(base + c->spacing * 3.0f + c->wide * v->pan * 0.6f + c1);
-    float f2 = exp2f(base + c2);
+    float f1 = exp2f(base + c->spacing * 3.0f + c->wide * v->pan * 0.6f + c1 + vk->cutoff);
+    float f2 = exp2f(base + c2 + vk->cutoff2);
     float x1 = jin(m, v, J_VCF1_IN, o[J_MIX_OUT]) * 0.2f;
-    float y1 = ladder(&v->f1, x1, f1, c->res1, c->fmode != 1, sr);
+    float y1 = ladder(&v->f1, x1, f1, c->res1 + vk->reso, c->fmode != 1, sr);
     o[J_VCF1_OUT] = y1 * 5.0f;
     float x2 = c->fmode == 0 ? jin(m, v, J_VCF2_IN, o[J_VCF1_OUT]) * 0.2f : jin(m, v, J_VCF2_IN, o[J_MIX_OUT]) * 0.2f;
-    float y2 = ladder(&v->f2, x2, f2, c->res2, 0, sr);
+    float y2 = ladder(&v->f2, x2, f2, c->res2 + vk->reso, 0, sr);
     o[J_VCF2_OUT] = y2 * 5.0f;
 
     /* the VCAs */
@@ -931,7 +939,7 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     if (m->patch.patched[J_VCA1_CV]) gA = clampf(jin(m, v, J_VCA1_CV, 0.0f) / 8.0f, 0.0f, 1.25f);
     if (m->patch.patched[J_VCA2_CV]) gB = clampf(jin(m, v, J_VCA2_CV, 0.0f) / 8.0f, 0.0f, 1.25f);
     float velg = 1.0f - c->vel + c->vel * v->vel;
-    float L = in1 * gA * velg * level, R = in2 * gB * velg * level;
+    float L = in1 * gA * velg * level * vk->level, R = in2 * gB * velg * level * vk->level;
     /* WIDE VOICES: each voice its place in the stereo picture */
     if (c->wide > 0.0f && v->pan != 0.0f) {
         float p = v->pan * c->wide;
@@ -1000,6 +1008,18 @@ void mz_render(mz_t *m, float *outL, float *outR, int n)
         vctx c;
         envCoefs(m, 0, &c.e1);
         envCoefs(m, 1, &c.e2);
+        for (int k = 0; k < NV; k++) {   /* (VCM: a card's env stretches the times; 0 % leaves them exactly) */
+            float x = m->vcm[k].env;
+            c.ve1[k] = c.e1; c.ve2[k] = c.e2;
+            if (x != 1.0f) {
+                envc_t *q[2] = { &c.ve1[k], &c.ve2[k] };
+                for (int j = 0; j < 2; j++) {
+                    q[j]->a = 1.0f - expf(logf(1.0f - q[j]->a) / x);
+                    q[j]->d = 1.0f - expf(logf(1.0f - q[j]->d) / x);
+                    q[j]->r = 1.0f - expf(logf(1.0f - q[j]->r) / x);
+                }
+            }
+        }
         float gl = m->ps[P_GLIDE];
         c.glideC = gl <= 0.001f ? 1.0f : onePoleCoef(gl * gl * 2.5f, sr);
         static const int mixP[5] = { P_MIX_NOISE, P_MIX1, P_MIX2, P_MIX3, P_MIX4 };
@@ -1210,4 +1230,12 @@ void mz_get_ui(const mz_t *m, mz_ui *ui)
     }
     ui->tempo = (float)(m->hostBpm > 0.0 ? m->hostBpm : m->bpm);
     ui->recStep = m->recCount;
+}
+
+void mz_vcm(mz_t *m, float amount)
+{
+    if (amount < 0) amount = 0; else if (amount > 1) amount = 1;
+    if (amount == m->vcm_amt) return;
+    m->vcm_amt = amount;
+    swtd_vcm_make(m->vcm, NV, 1, swtd_vcm_seed("matratze"), amount);
 }

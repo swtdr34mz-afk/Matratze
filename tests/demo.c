@@ -463,6 +463,24 @@ int main(void)
         check(allFinite(l, SR * 3) && peak(l, SR * 3) <= 0.71f && hfLevel < 0.2f, "ear guard: a screaming patch stays under -3 dBFS, its highs held down");
         mz_free(m);
     }
+    {   /* VCM: off = the sound as before; on = the voices differ, and the same voice sounds the same again */
+        const int M = SR / 2;
+        float *o[3], *rr = calloc((size_t)M, sizeof(float));
+        for (int k = 0; k < 3; k++) {
+            o[k] = calloc((size_t)M, sizeof(float));
+            mz_t *w = mz_new(SR);
+            mz_vcm(w, k ? 1.0f : 0.0f);
+            mz_note_on(w, 60, 100); mz_note_on(w, 64, 100); mz_note_on(w, 67, 100);
+            for (int i = 0; i < M; i += 256) mz_render(w, o[k] + i, rr + i, M - i < 256 ? M - i : 256);
+            mz_free(w);
+        }
+        double d1 = 0, d2 = 0;
+        for (int i = 0; i < M; i++) { d1 += fabs((double)o[0][i] - o[1][i]); d2 += fabs((double)o[1][i] - o[2][i]); }
+        printf("    VCM: off vs on %.3f, on vs on again %.6f\n", d1, d2);
+        check(d1 > 0.5 && d2 == 0.0, "VCM: on changes the voices, the same each time");
+        for (int k = 0; k < 3; k++) free(o[k]);
+        free(rr);
+    }
     printf("\n%s (%d failed)\n", fails ? "FAILED" : "all passed", fails);
     free(l);
     free(r);
