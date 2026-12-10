@@ -60,10 +60,10 @@ int main()
         MzProcessor proc;
         MzEditor ed(proc);
         check(std::abs(ed.getWidth() - W * 9 / 10) <= 2, "a new instance: the size last used (90 %)");
-        proc.loadPatch(7);
-        check(proc.cables.size() == 3, "RING DER NACHT: the preset brings its three cables");
+        proc.applyPresetText(mz_legacy[7].text);
+        check(proc.cables.size() == 3, "RING DER NACHT (Legacy): the preset brings its three cables");
         proc.loadPatch(0);
-        check(proc.cables.empty(), "DEEP MATRON: no cables");
+        check(proc.cables.empty(), "INIT PATCH: no cables");
         /* the parts: none overlapping another (the jacks' and knobs' hit areas) */
         auto &panel = ed.getPanel();
         std::vector<std::pair<juce::Rectangle<float>, juce::String>> boxes;

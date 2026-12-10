@@ -1741,6 +1741,21 @@ MzEditor::MzEditor(MzProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p,
         }
         return f;
     });
+    if (welcome::pending("MATRATZE")) {
+        welcome::Card::Info wi;
+        wi.plugin = "MATRATZE";
+        wi.title = "MATRATZE";
+        wi.glow = juce::Colour(0xff2fe3ff);
+        for (int i = 1; i < mz_npresets && i <= 3; i++)
+            { juce::String n(mz_presets[i].name); wi.signature.add(n.startsWith("SIG ") ? n.substring(4) : n); }
+        welcomeCard = std::make_unique<welcome::Card>(wi);
+        welcomeCard->onClose = [sp = juce::Component::SafePointer<MzEditor>(this)] {
+            if (sp != nullptr)
+                sp->welcomeCard.reset();
+        };
+        addAndMakeVisible(*welcomeCard);
+        welcomeCard->setBounds(getLocalBounds());
+    }
 }
 
 MzEditor::~MzEditor()
@@ -1759,6 +1774,8 @@ void MzEditor::setStudio(bool on)
 
 void MzEditor::resized()
 {
+    if (welcomeCard != nullptr)
+        welcomeCard->setBounds(getLocalBounds());
     float s = (float)getWidth() / mzp::Panel::W;
     help.place((mz_layout::PLATE_X1 - 20.0f) / mzp::Panel::W, (mz_layout::HEADER_Y + 14.0f) / mzp::Panel::H, 28.0f / mzp::Panel::W);
     zoom.resized();

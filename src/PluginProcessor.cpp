@@ -2,6 +2,7 @@
  * Copyright (C) 2026 swtdr34mz (MATRATZE) */
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "SwtdWelcome.h"
 #include <cmath>
 
 /* ------------------------------------------------------------------------------- parameters --- */
@@ -48,8 +49,9 @@ MzProcessor::MzProcessor()
         sent[i] = -1e9f;
     }
     engine = mz_new(44100.0f);
+    keepLegacyBank();
     loadUserPresets();
-    /* a new instance: the first factory sound (with its cables) */
+    /* a new instance: the INIT PATCH */
     applyPresetText(mz_presets[0].text);
 }
 
@@ -295,11 +297,34 @@ const juce::String MzProcessor::getProgramName(int index)
 juce::File MzProcessor::userFolder() { return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("MATRATZE"); }
 juce::File MzProcessor::presetFolder() { return userFolder().getChildFile("Presets"); }
 
+/* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had MATRATZE before keeps the old bank,
+ * written once as their own presets (with their cables) into Presets/Legacy (new players start without it). Their own
+ * presets are never touched. */
+void MzProcessor::keepLegacyBank()
+{
+    if (!welcome::firstRun("MATRATZE", userFolder().isDirectory()))
+        return;
+    auto folder = presetFolder().getChildFile("Legacy");
+    if (!folder.createDirectory())
+        return;
+    for (int k = 0; k < mz_nlegacy; k++) {
+        applyPresetText(mz_legacy[k].text);
+        auto xml = stateXml();
+        xml->setAttribute("presetName", juce::String(mz_legacy[k].name));
+        auto f = folder.getChildFile(juce::String(k + 1).paddedLeft('0', 3) + " " + juce::File::createLegalFileName(mz_legacy[k].name) + ".mzp");
+        if (!f.existsAsFile())
+            xml->writeTo(f);
+    }
+}
+
 void MzProcessor::loadUserPresets()
 {
     userPresets.clear();
     auto files = presetFolder().findChildFiles(juce::File::findFiles, false, "*.mzp");
     files.sort();
+    auto old = presetFolder().getChildFile("Legacy").findChildFiles(juce::File::findFiles, false, "*.mzp");
+    old.sort();
+    files.addArray(old);   /* (the old bank after the player's own) */
     for (auto &f : files)
         if (auto xml = juce::XmlDocument::parse(f))
             if (xml->hasTagName("MATRATZE")) userPresets.push_back({ xml->getStringAttribute("presetName", f.getFileNameWithoutExtension()), f });

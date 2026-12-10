@@ -165,10 +165,11 @@ int main(void)
         mz_free(m);
     }
 
-    {   /* 7.12.: the factory sounds in a SIGNATURE folder at the top, INIT outside */
+    {   /* 10.12.: the factory is the INIT PATCH and three SIGNATURE sounds; the old bank stays as mz_legacy */
         int nsig = 0;
         for (int i = 0; i < mz_npresets; i++) nsig += strcmp(mz_preset_folder(i), "SIGNATURE") == 0;
-        check(nsig == 10 && strcmp(mz_preset_folder(0), "SIGNATURE") == 0, "presets: the 10 factory sounds in the SIGNATURE folder");
+        check(mz_npresets == 4 && nsig == 3 && strcmp(mz_presets[0].name, "INIT PATCH") == 0 && mz_nlegacy == 11,
+              "presets: INIT PATCH + 3 SIGNATURE, the old bank kept");
     }
     printf("the factory sounds\n");
     for (int i = 0; i < mz_npresets; i++) {
@@ -196,7 +197,7 @@ int main(void)
         printf("    %-18s level %.3f  peak %.2f  L/R corr %.2f  above 4 kHz %.4f %%\n", mz_presets[i].name, lv, pk, c, hf * 100.0f);
         snprintf(what, sizeof(what), "%s: silent by itself, sounds when played, clean", mz_presets[i].name);
         check(idle < 1e-5f && lv > 0.02f && pk < 0.99f && allFinite(l, N) && allFinite(r, N), what);
-        if (strcmp(mz_presets[i].name, "INIT") != 0) {
+        if (strcmp(mz_presets[i].name, "INIT PATCH") != 0) {
             snprintf(what, sizeof(what), "%s: as dark as the reference takes (MATR_1/2: 3.3 %% above 4 kHz by this measure), wide", mz_presets[i].name);
             check(hf < 0.035f && c < 0.95f, what);   /* (WIDE VOICES at 0: the width from the stereo filter and the delay alone) */
         }
