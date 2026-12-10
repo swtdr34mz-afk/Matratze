@@ -1,7 +1,9 @@
 # Changes
 
 ## Unreleased
-- [minor] A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - KOPFKISSEN (pad), FEDERKERN (poly) and BETTKANTE BASS (bass). MATRATZE is an instrument to learn, not a preset dispenser
+
+## 1.1.0
+- A fresh start: the factory is now the INIT PATCH plus three SIGNATURE sounds to learn from - KOPFKISSEN (pad), FEDERKERN (poly) and BETTKANTE BASS (bass). MATRATZE is an instrument to learn, not a preset dispenser
 - Already had MATRATZE? Your own presets stay right where they are, and the old factory presets (the other seven SIGNATURE sounds) are kept for you in Presets/Legacy, cables and all
 - New players get a short welcome card on the first start: start from INIT, learn from the SIGNATURE sounds, share your best sound on Discord - the Preset of the Month ships in the next update
 
