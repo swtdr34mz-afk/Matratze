@@ -12,6 +12,7 @@
 class MzProcessor : public juce::AudioProcessor
 {
 public:
+    void applyPresetText(const char *text);   /* (public for the window's test: a Legacy sound with cables) */
     MzProcessor();
     ~MzProcessor() override;
 
@@ -104,7 +105,6 @@ private:
     void sendParams(bool all);
     std::unique_ptr<juce::XmlElement> stateXml();
     void applyStateXml(const juce::XmlElement &xml, bool withView);
-    void applyPresetText(const char *text);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MzProcessor)
 };
