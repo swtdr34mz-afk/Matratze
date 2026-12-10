@@ -69,7 +69,9 @@ void mz_get_ui(const mz_t *m, mz_ui *ui);
 typedef struct { const char *name, *text; } mz_preset;
 extern const mz_preset mz_presets[];
 const char *mz_preset_folder(int i);   /* the preset menu's folder ("SIGNATURE", or "" for none) */
-extern const int mz_npresets;
+extern const int mz_npresets;                 /* INIT PATCH + three SIGNATURE sounds */
+extern const mz_preset mz_legacy[];            /* the old bank (Presets/Legacy, tests) */
+extern const int mz_nlegacy;
 /* params (MZ_NPARAM) start as the defaults; returns the number of cables */
 int mz_preset_parse(const char *text, float *params, mz_cable *cables, int maxCables);
 int mz_node_find(const char *name);   /* a jack's id or h<hub>.<k>: its node (-1: none) */

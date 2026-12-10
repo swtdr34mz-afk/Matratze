@@ -11,6 +11,7 @@
 #include "Layout.h"
 #include "TipsText.h"
 #include "SectionZoom.h"
+#include "SwtdWelcome.h"
 #include "WindowSize.h"
 
 namespace mzp {
@@ -117,5 +118,6 @@ private:
     swtd::Tips tips{ this, "matratze", kTips };
     swtd::ValueEntry values{ this, tips };
     swtd::HelpButton help{ "matratze" };
+    std::unique_ptr<welcome::Card> welcomeCard;   /* the first start of a new player (SwtdWelcome.h) */
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(MzEditor)
 };

@@ -48,6 +48,7 @@ public:
     static juce::File userFolder();
     static juce::File presetFolder();
     void loadUserPresets();
+    void keepLegacyBank();
     int savePreset(const juce::String &name);
 
     /* the parameters */

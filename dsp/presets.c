@@ -31,7 +31,7 @@ static double swtd_num(const char *s)
 }
 
 
-const mz_preset mz_presets[] = {
+const mz_preset mz_legacy[] = {
     { "DEEP MATRON",
       "voiceMode=3 osc1Oct=0 osc2Oct=1 osc3Oct=2 osc4Oct=1 osc1Wave=1 osc2Wave=1 osc3Wave=2 osc4Wave=2 osc2Freq=0.14 "
       "osc3Freq=-0.06 osc4Freq=0.05 mix1=0.35 mix2=0.56 mix3=0.25 mix4=0.36 cutoff=0.55 res1=0.57 res2=0.45 "
@@ -95,13 +95,8 @@ const mz_preset mz_presets[] = {
       "voiceMode=3 osc1Wave=1 osc2Wave=1 mix1=0.5 mix2=0 mix3=0 mix4=0 cutoff=0.6 res1=0 res2=0 filterMode=1 spacing=0 envAmt=0.25 "
       "eg1Sustain=0.5 eg2Sustain=0.8 dlyMix=0 wide=0" },
 };
-const int mz_npresets = (int)(sizeof(mz_presets) / sizeof(mz_presets[0]));
+const int mz_nlegacy = (int)(sizeof(mz_legacy) / sizeof(mz_legacy[0]));
 
-/* the factory sounds sit in the SIGNATURE folder at the top of the menu (7.12.); INIT stays outside */
-const char *mz_preset_folder(int i)
-{
-    return (i >= 0 && i < mz_npresets && strcmp(mz_presets[i].name, "INIT") != 0) ? "SIGNATURE" : "";
-}
 
 int mz_node_find(const char *name)
 {
@@ -150,3 +145,32 @@ int mz_preset_parse(const char *text, float *params, mz_cable *cables, int maxCa
     }
     return nc;
 }
+
+/* the factory: the INIT PATCH and three SIGNATURE sounds to learn from (KOPFKISSEN pad, FEDERKERN poly, BETTKANTE BASS
+ * bass) - the rest is the player's to make. mz_legacy: the old bank, kept as their own presets for players who had it
+ * (written once to Presets/Legacy) and for the tests. */
+const mz_preset mz_presets[] = {
+    { "INIT PATCH",
+      "voiceMode=3 osc1Wave=1 osc2Wave=1 mix1=0.5 mix2=0 mix3=0 mix4=0 cutoff=0.6 res1=0 res2=0 filterMode=1 spacing=0 envAmt=0.25 "
+      "eg1Sustain=0.5 eg2Sustain=0.8 dlyMix=0 wide=0" },
+    { "KOPFKISSEN",
+      "voiceMode=3 osc1Oct=1 osc2Oct=1 osc3Oct=2 osc4Oct=2 osc1Wave=1 osc2Wave=1 osc3Wave=1 osc4Wave=0 osc2Freq=0.15 "
+      "osc4Freq=-0.04 mix1=0.68 mix2=0.31 mix3=0.05 mix4=0.01 cutoff=0.65 res1=0.44 res2=0.47 filterMode=1 "
+      "spacing=-0.01 envAmt=0.06 kbTrack=0.31 eg1Attack=0.74 eg1Decay=0.65 eg1Sustain=0.55 eg1Release=0.68 "
+      "eg2Attack=0.75 eg2Decay=0.60 eg2Sustain=0.90 eg2Release=0.70 vcaMode=1 dlyTime=0.76 dlySpacing=0.46 "
+      "dlyFeedback=0.42 dlyMix=0.17 wide=0 lfoRate=0.18 cutoffAmt=0.3 modWheel=0.35 drift=0.45"},
+    { "FEDERKERN",
+      "volume=0.85 voiceMode=3 osc1Oct=0 osc2Oct=1 osc3Oct=1 osc1Wave=1 osc2Wave=2 osc3Wave=1 osc3Freq=0.12 mix1=0.45 mix2=0.45 "
+      "mix3=0.38 mix4=0 cutoff=0.597 res1=0.5 res2=0.42 filterMode=1 spacing=0.32 envAmt=0.42 kbTrack=0.4 "
+      "eg1Attack=0.02 eg1Decay=0.46 eg1Sustain=0.12 eg1Release=0.42 eg2Attack=0.02 eg2Decay=0.55 eg2Sustain=0.45 "
+      "eg2Release=0.45 vcaMode=1 dlyTime=0.76 dlySpacing=-0.25 dlyFeedback=0.36 dlyMix=0.14 wide=0 lfoRate=0.18 "
+      "drift=0.45" },
+    { "BETTKANTE BASS",
+      "voiceMode=0 osc1Oct=0 osc2Oct=2 osc3Oct=2 osc4Oct=2 osc1Wave=1 osc2Wave=1 osc3Wave=0 osc4Wave=1 osc2Freq=0.1 "
+      "mix1=0.71 mix2=0.52 mix3=0.45 mix4=0.49 cutoff=0.53 res1=0.74 res2=0.39 filterMode=1 spacing=-0.36 envAmt=0.15 "
+      "kbTrack=0.55 eg1Attack=0.0 eg1Decay=0.44 eg1Sustain=0.20 eg1Release=0.30 eg2Attack=0.0 eg2Decay=0.50 "
+      "eg2Sustain=0.80 eg2Release=0.28 vcaMode=0 glide=0.18 dlyMix=0.12 dlySpacing=0.46 dlyFeedback=0.2 velocity=0.5 "
+      "lfoRate=0.18 dlyTime=0.76 drift=0.45 wide=0"}
+};
+const int mz_npresets = 4;
+const char *mz_preset_folder(int i) { return i > 0 && i < mz_npresets ? "SIGNATURE" : ""; }
