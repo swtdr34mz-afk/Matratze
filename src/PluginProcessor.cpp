@@ -5,6 +5,7 @@
 #include "PluginEditor.h"
 #include "SwtdWelcome.h"
 #include <cmath>
+#include "SwtdFolder.h"
 
 /* ------------------------------------------------------------------------------- parameters --- */
 static juce::String valueText(int i, float v)
@@ -295,7 +296,7 @@ const juce::String MzProcessor::getProgramName(int index)
     return {};
 }
 
-juce::File MzProcessor::userFolder() { return juce::File::getSpecialLocation(juce::File::userDocumentsDirectory).getChildFile("MATRATZE"); }
+juce::File MzProcessor::userFolder() { return swtd::folder::of("MATRATZE"); }
 juce::File MzProcessor::presetFolder() { return userFolder().getChildFile("Presets"); }
 
 /* the factory is now the INIT PATCH and three SIGNATURE sounds; a player who had MATRATZE before keeps the old bank,
