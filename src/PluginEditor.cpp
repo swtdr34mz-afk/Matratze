@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MATRATZE) */
 #include "PluginEditor.h"
+#include "SwtdPresets.h"
 #include "PatchFolderIO.h"
 #include "Toggle3D.h"
 #include "BinaryData.h"
@@ -986,7 +987,11 @@ public:
         for (int i = 0; i < mz_npresets; i++)
             if (juce::String(mz_preset_folder(i)).isEmpty())
                 m.addItem(i + 1, juce::String(i + 1).paddedLeft('0', 2) + "  " + mz_presets[i].name, true, pr.currentPatch() == i);
-        for (int i = mz_npresets; i < pr.numPatches(); i++) user.addItem(i + 1, pr.getProgramName(i), true, pr.currentPatch() == i);
+        std::vector<juce::String> cats;   /* every subfolder of the preset folder its own category */
+        for (auto &u : pr.userPresets) cats.push_back(swtd::presets::categoryOf(u.file, MzProcessor::presetFolder()));
+        swtd::presets::addGrouped(user, cats, pr.currentPatch() - mz_npresets, [&](juce::PopupMenu &t, int u) {
+            t.addItem(mz_npresets + u + 1, pr.getProgramName(mz_npresets + u), true, pr.currentPatch() == mz_npresets + u);
+        });
         if (pr.numPatches() > mz_npresets) m.addSubMenu("Your presets", user);
         juce::Component::SafePointer<Header> sp(this);
         m.showMenuAsync(juce::PopupMenu::Options().withTargetComponent(this).withTargetScreenArea(localAreaToGlobal(displayR().toNearestInt())),
