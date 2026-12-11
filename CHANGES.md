@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.1.2
 - Mac: the standalone app no longer crashes when you press "Bluetooth MIDI" in the Audio/MIDI settings - macOS now asks once for Bluetooth access and Bluetooth MIDI devices work <!-- no-announce -->
 
 ## 1.1.1
