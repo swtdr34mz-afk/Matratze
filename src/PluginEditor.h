@@ -10,6 +10,7 @@
 #include "Art.h"
 #include "Layout.h"
 #include "TipsText.h"
+#include "ManualText.h"
 #include "SectionZoom.h"
 #include "SwtdWelcome.h"
 #include "WindowSize.h"
