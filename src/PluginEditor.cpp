@@ -1731,6 +1731,7 @@ MzEditor::MzEditor(MzProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p,
     zoom.setSections(panel.zoomSections());
     panel.onStudio = [this] { setStudio(!proc.studioView.load()); };
     help.withZoom();
+    help.withManual(kManual, juce::String::fromUTF8("MATRATZE"));
     addAndMakeVisible(help);
     ready = true;
     setSize((int)std::lround(mzp::Panel::W * s), (int)std::lround(mzp::Panel::H * s));
