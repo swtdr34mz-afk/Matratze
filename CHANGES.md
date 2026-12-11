@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.1.3
 - New: the manual is now inside the plugin. "?" → Manual opens it right on the panel, no internet needed (Esc or X closes it). The online manual with pictures is still one click away. <!-- no-announce -->
 
 ## 1.1.2
