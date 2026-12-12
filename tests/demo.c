@@ -258,6 +258,23 @@ int main(void)
         render(m, l, r, SR * 2);
         check(rms(l + SR, SR) > 0.005f, "ENV END OUT into TRIGGER IN: the envelope loops on after the key");
         mz_free(m);
+        /* ENV END OUT is a gate while its envelope rests (as on the original): the filter EG's end holds the amp EG open */
+        m = with_text("vcaMode=0 voiceMode=0 eg1Attack=0.01 eg1Decay=0.05 eg1Sustain=0 eg1Release=0.05 eg2Sustain=0.8 eg2Release=0.05 cable=eg1End>eg2TrigIn");
+        mz_note_on(m, 48, 100);
+        render(m, l, r, SR / 10);
+        mz_note_off(m, 48);
+        render(m, l, r, SR * 2);
+        check(rms(l + SR, SR) > 0.005f, "ENV END OUT is a gate: filter EG's end into the amp EG's TRIGGER IN holds it open");
+        mz_free(m);
+        /* ATTENUATOR 2's INPUT: +8 V like the others, not attenuator 1's output */
+        {
+            mz_t *a = with_text("att1=0 att2=1 cable=att2Out>cutoff1In"), *b2 = with_text("att1=0 att2=0 cable=att2Out>cutoff1In");
+            mz_note_on(a, 48, 100); mz_note_on(b2, 48, 100);
+            render(a, l, r, SR / 4); float ea = rms(l, SR / 4);
+            render(b2, l, r, SR / 4); float eb = rms(l, SR / 4);
+            check(fabsf(ea - eb) > 1e-4f, "ATTENUATOR 2: its INPUT is +8 V by itself");
+            mz_free(a); mz_free(b2);
+        }
     }
 
     printf("voices\n");
