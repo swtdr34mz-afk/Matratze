@@ -824,16 +824,17 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     float e1 = envRun(&v->eg1, &c->ve1[vi], g1, tr1, sr), e2 = envRun(&v->eg2, &c->ve2[vi], g2, tr2, sr);
     o[J_EG1_OUT] = e1 * 8.0f;
     o[J_EG2_OUT] = e2 * 8.0f;
-    o[J_EG1_END] = v->eg1.endTimer > 0 ? 5.0f : 0.0f;
-    o[J_EG2_END] = v->eg2.endTimer > 0 ? 5.0f : 0.0f;
+    /* ENV END OUT: a gate while the envelope rests at the bottom, as on the original (filter EG 5 V, amp EG 8 V) */
+    o[J_EG1_END] = v->eg1.stage == E_IDLE ? 5.0f : 0.0f;
+    o[J_EG2_END] = v->eg2.stage == E_IDLE ? 8.0f : 0.0f;
     o[J_ARP_CV_OUT] = ((float)v->note - 60.0f) / 12.0f;
     o[J_ARP_VEL_OUT] = v->vel * 5.0f;
     o[J_ARP_GATE_OUT] = v->gate ? 5.0f : 0.0f;
 
-    /* the attenuators (ATT 2's input: ATT 1's output; CV IN: a VCA - ring modulation with audio) */
+    /* the attenuators (every INPUT normalled to +8 V, as on the original; CV IN: a VCA - ring modulation with audio) */
     float a1 = jin(m, v, J_ATT1_IN, 8.0f) * m->ps[P_ATT1] * (m->patch.patched[J_ATT1_CV] ? clampf(jin(m, v, J_ATT1_CV, 0) / 5.0f, -1.5f, 1.5f) : 1.0f);
     o[J_ATT1_OUT] = a1;
-    float a2 = jin(m, v, J_ATT2_IN, a1) * m->ps[P_ATT2] * (m->patch.patched[J_ATT2_CV] ? clampf(jin(m, v, J_ATT2_CV, 0) / 5.0f, -1.5f, 1.5f) : 1.0f);
+    float a2 = jin(m, v, J_ATT2_IN, 8.0f) * m->ps[P_ATT2] * (m->patch.patched[J_ATT2_CV] ? clampf(jin(m, v, J_ATT2_CV, 0) / 5.0f, -1.5f, 1.5f) : 1.0f);
     o[J_ATT2_OUT] = a2;
     float a3 = jin(m, v, J_ATT3_IN, 8.0f) * m->ps[P_ATT3] * (m->patch.patched[J_ATT3_CV] ? clampf(jin(m, v, J_ATT3_CV, 0) / 5.0f, -1.5f, 1.5f) : 1.0f);
     o[J_ATT3_OUT] = a3;

@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- New in the manual (online and inside the plugin): Patching 101, seven first patches step by step - how cables work, LFO wobble, depth with the attenuator, random stereo, a looping envelope, ring-mod bells, one signal to many places
+- Patching now works like the original: ENV END OUT is a gate while its envelope rests (filter EG 5 V, amp EG 8 V), so it can hold the other envelope open, and ATTENUATOR 2's input is +8 V by itself like the other two (it was attenuator 1's output)
 
 ## 1.1.5
 - Your own files (presets, settings) now live together in one main folder, Documents/swtdr34mz/<plugin>, instead of a folder per plugin directly in Documents. An existing folder moves in by itself on the first start. <!-- no-announce -->
