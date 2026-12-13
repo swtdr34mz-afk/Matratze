@@ -1,6 +1,7 @@
 # Changes
 
 ## Unreleased
+- HiDPI screens (Cubase on Windows at 150 % or 200 %): the window fits the screen, resize corner included <!-- no-announce -->
 
 ## 1.1.6
 - New in the manual (online and inside the plugin): Patching 101, seven first patches step by step - how cables work, LFO wobble, depth with the attenuator, random stereo, a looping envelope, ring-mod bells, one signal to many places
