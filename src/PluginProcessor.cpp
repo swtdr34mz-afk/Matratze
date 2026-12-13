@@ -96,6 +96,9 @@ void MzProcessor::setValue(int i, float v)
 /* ------------------------------------------------------------------------------------ MIDI --- */
 void MzProcessor::handleMidi(const juce::MidiMessage &m)
 {
+    /* a learned CC comes first (the fixed CCs below skip it); an MPE note's own CCs stay the note's */
+    if (midiLearn.handle(m, *this, false))
+        return;
     if (m.isNoteOn()) {
         mz_note_on(engine, m.getNoteNumber(), m.getVelocity());
         lastNote = m.getNoteNumber();
@@ -374,6 +377,7 @@ static void seqFromText(mz_seq *q, const juce::String &t)
 std::unique_ptr<juce::XmlElement> MzProcessor::stateXml()
 {
     auto state = apvts.copyState();
+    midiLearn.save(state, *this);
     std::unique_ptr<juce::XmlElement> xml(state.createXml());
     auto *pt = xml->createNewChildElement("PATCH");
     for (auto &k : cables) {
@@ -412,7 +416,9 @@ void MzProcessor::applyStateXml(const juce::XmlElement &xml, bool withView)
     copy.deleteAllChildElementsWithTagName("PATCH");
     copy.deleteAllChildElementsWithTagName("SEQUENCES");
     if (withView) {
-        apvts.replaceState(juce::ValueTree::fromXml(copy));
+        auto mlState = juce::ValueTree::fromXml(copy);
+        midiLearn.load(mlState, *this);
+        apvts.replaceState(mlState);
     } else {
         /* a preset: the sound's parameters, not the settings */
         auto vt = juce::ValueTree::fromXml(copy);
