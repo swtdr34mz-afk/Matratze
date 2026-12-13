@@ -8,10 +8,13 @@
 #include <atomic>
 #include <vector>
 #include "matratze.h"
+#include "SwtdMidiLearn.h"
 
-class MzProcessor : public juce::AudioProcessor
+class MzProcessor : public juce::AudioProcessor, public swtd::MidiLearnHost
 {
 public:
+    swtd::MidiLearn midiLearn;                   /* the plugin's own MIDI learn (saved with the project) */
+    swtd::MidiLearn &getMidiLearn() override { return midiLearn; }
     void applyPresetText(const char *text);   /* (public for the window's test: a Legacy sound with cables) */
     MzProcessor();
     ~MzProcessor() override;
