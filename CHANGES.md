@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.1.12
 - Fix: MIDI Learn now writes clean automation (no host calls from the audio thread). <!-- no-announce -->
 
 ## 1.1.11
