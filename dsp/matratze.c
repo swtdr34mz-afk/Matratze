@@ -844,9 +844,9 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     if (--v->driftCount <= 0) {
         v->driftCount = 512;
         for (int k = 0; k < 4; k++)
-            if (rnd01(&v->rnd) < 0.05f) v->driftTarget[k] = rnd1(&v->rnd);
+            if (rnd01(&v->rnd) < 512.0f / (2.75f * sr)) v->driftTarget[k] = rnd1(&v->rnd);   /* (a new aim every ~3 s, as OBERBUERGERMEISTER) */
     }
-    for (int k = 0; k < 4; k++) v->drift[k] += (v->driftTarget[k] - v->drift[k]) * 0.0002f;
+    for (int k = 0; k < 4; k++) v->drift[k] += (v->driftTarget[k] - v->drift[k]) * (1.0f / (1.2f * sr));   /* (followed over ~1.2 s: never a jitter) */
 
     /* the oscillators */
     int para = polyCount(m) == 0 && v == &m->v[0];
