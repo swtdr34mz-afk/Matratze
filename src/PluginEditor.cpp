@@ -1732,6 +1732,7 @@ MzEditor::MzEditor(MzProcessor &p) : AudioProcessorEditor(&p), proc(p), panel(p,
     help.withZoom();
     help.withManual(kManual, juce::String::fromUTF8("MATRATZE"));
     addAndMakeVisible(help);
+    help.kofiAt((mz_layout::PLATE_X1 - 636.0f) / mzp::Panel::W, (mz_layout::HEADER_Y + 14.0f) / mzp::Panel::H);   // the Ko-fi button left of the preset (beside the ? it lay on FOLDER)
     ready = true;
     setSize((int)std::lround(mzp::Panel::W * s), (int)std::lround(mzp::Panel::H * s));
     if (proc.studioView.load()) setStudio(true);
