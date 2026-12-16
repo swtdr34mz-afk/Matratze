@@ -858,7 +858,7 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     for (int k = 0; k < 4; k++) {
         int pj = J_OSC1_PITCH + k * 4;
         pin = jin(m, v, pj, pin);                         /* (PITCH IN: into the next VCO too, until one is patched) */
-        float semis = v->pitch[k] + (float)(c->oct[k] - 1) * 12.0f + c->freq[k] + c->bend + pin * 12.0f + v->drift[k] * c->drift + vk->cents * 0.01f;
+        float semis = v->pitch[k] + (float)(c->oct[k] - 1) * 12.0f + c->freq[k] + c->bend + pin * 12.0f + v->drift[k] * c->drift + swtd_vcm_cents(vk, v->pitch[k]) * 0.01f;
         int assigned = c->assign == 1 || (c->assign == 0 && (k == 0 || k == 2)) || (c->assign == 2 && (k == 1 || k == 3));
         if (assigned) semis += lfo * c->lfoPitch;
         float f = pitchHz(semis);
