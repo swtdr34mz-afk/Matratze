@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MATRATZE) */
 #include "PluginEditor.h"
+#include "SwtdGesture.h"
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PatchFolderIO.h"
@@ -119,8 +120,8 @@ Part::Part(Panel &p, int e) : panel(p), element(e)
 const Element &Part::el() const { return elements[element]; }
 float Part::value() const { return param >= 0 ? panel.proc.value(param) : 0.0f; }
 void Part::setValue(float v) { if (param >= 0) panel.proc.setValue(param, v); }
-void Part::begin() { if (param >= 0) panel.proc.param(param)->beginChangeGesture(); }
-void Part::end() { if (param >= 0) panel.proc.param(param)->endChangeGesture(); }
+void Part::begin() { if (param >= 0) swtd::gestureBegin(panel.proc.param(param)); }
+void Part::end() { if (param >= 0) swtd::gestureEnd(panel.proc.param(param)); }
 bool Part::hostMenu(const juce::MouseEvent &e)
 {
     menuClick = e.mods.isPopupMenu();
@@ -186,7 +187,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         const auto &i = mz_params[param];
-        float step = i.kind == MZ_INT ? (w.deltaY > 0 ? 1.0f : -1.0f) : w.deltaY * 0.12f * (i.hi - i.lo);
+        float step = i.kind == MZ_INT ? ((float) swtd::wheelSteps(this, w)) : w.deltaY * 0.12f * (i.hi - i.lo);
         begin();
         setValue(value() + step);
         end();
@@ -273,7 +274,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         begin();
-        setValue(juce::jlimit(mz_params[param].lo, mz_params[param].hi, value() + (w.deltaY > 0 ? 1.0f : -1.0f)));
+        setValue(juce::jlimit(mz_params[param].lo, mz_params[param].hi, value() + ((float) swtd::wheelSteps(this, w))));
         end();
     }
     float r;
@@ -676,7 +677,7 @@ public:
     void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
     {
         begin();
-        setValue(value() + (w.deltaY > 0 ? 1.0f : -1.0f));
+        setValue(value() + ((float) swtd::wheelSteps(this, w)));
         end();
     }
 };
@@ -1106,7 +1107,7 @@ public:
         {
             if (e.mods.isPopupMenu()) { sv.panel.showHostMenu(param); return; }
             start = value();
-            sv.panel.proc.param(param)->beginChangeGesture();
+            swtd::gestureBegin(sv.panel.proc.param(param));
         }
         void mouseDrag(const juce::MouseEvent &e) override
         {
@@ -1117,12 +1118,12 @@ public:
             if (mz_param_steps(param) > 0) v = std::round(v);
             sv.panel.proc.setValue(param, v);
         }
-        void mouseUp(const juce::MouseEvent &e) override { if (!e.mods.isPopupMenu()) sv.panel.proc.param(param)->endChangeGesture(); }
+        void mouseUp(const juce::MouseEvent &e) override { if (!e.mods.isPopupMenu()) swtd::gestureEnd(sv.panel.proc.param(param)); }
         void mouseDoubleClick(const juce::MouseEvent &) override { sv.panel.proc.setValue(param, mz_params[param].def); }
         void mouseWheelMove(const juce::MouseEvent &, const juce::MouseWheelDetails &w) override
         {
             const auto &i = mz_params[param];
-            float step = mz_param_steps(param) > 0 ? (w.deltaY > 0 ? 1.0f : -1.0f) : w.deltaY * 0.1f * (i.hi - i.lo);
+            float step = mz_param_steps(param) > 0 ? ((float) swtd::wheelSteps(this, w)) : w.deltaY * 0.1f * (i.hi - i.lo);
             sv.panel.proc.setValue(param, value() + step);
         }
         StudioView &sv;
