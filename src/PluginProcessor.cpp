@@ -476,6 +476,15 @@ void MzProcessor::setStateInformation(const void *data, int size)
     applyStateXml(*xml, true);
 }
 
-juce::AudioProcessorEditor *MzProcessor::createEditor() { return new MzEditor(*this); }
+namespace { struct UiKeep {
+    juce::SharedResourcePointer<mzp::UiResources> r0;
+};
+
+} // namespace
+
+juce::AudioProcessorEditor *MzProcessor::createEditor() {
+    /* the drawn panel (knobs, keys, textures) kept while the plugin is loaded, not only while a window is open:
+       closing and opening the editor draws nothing again (freed with this instance, on the message thread) */
+    if (!uiKeep) uiKeep = std::make_shared<UiKeep>(); return new MzEditor(*this); }
 
 juce::AudioProcessor *JUCE_CALLTYPE createPluginFilter() { return new MzProcessor(); }
