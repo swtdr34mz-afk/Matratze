@@ -211,7 +211,7 @@ public:
         for (int i = 0; i < n; i++) angs.push_back(juce::degreesToRadians(-90.0f - span / 2 + span * (float)i / (float)juce::jmax(1, n - 1)));
         voices = x.kind == SELECTOR_VOICES;
         auto b = juce::Rectangle<float>(r * 4.4f, r * 4.0f).withCentre({ x.x, x.y - r * 0.4f });
-        if (voices) b = juce::Rectangle<float>(x.x - 62.0f, x.y - 50.0f, 124.0f, 80.0f);
+        if (voices) b = juce::Rectangle<float>(x.x - 68.0f, x.y - 50.0f, 136.0f, 80.0f);
         setBounds(b.getSmallestIntegerContainer());
     }
     int index() const { return juce::jlimit(0, opts.size() - 1, (int)std::lround(value() - mz_params[param].lo)); }
@@ -237,7 +237,7 @@ public:
             auto &f = panel.res.fonts;
             auto t = c + juce::Point<float>(std::cos(a), std::sin(a)) * r * 1.9f;
             textAt(g, t.x, t.y, opts[i], f.labelFont(8.4f * PRINT), art::CYAN);
-            textAt(g, i >= 3 ? c.x + 50.0f : c.x - 48.0f, c.y - 22.0f, i >= 3 ? "POLY" : "PARA", f.labelFont(7.6f * PRINT), art::CYAN);
+            textAt(g, i >= 3 ? c.x + 50.0f : c.x - 48.0f, c.y - 22.0f, i >= 3 ? "POLY" : "PARA", f.labelFont(9.3f * PRINT), art::CYAN);
         }
     }
     void mouseDown(const juce::MouseEvent &e) override
