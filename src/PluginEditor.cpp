@@ -5,7 +5,7 @@
 #include "SwtdMidiLearn.h"
 #include "SwtdPresets.h"
 #include "PatchFolderIO.h"
-#include "Toggle3D.h"
+#include "../common/SwtdToggle.h"
 #include "BinaryData.h"
 #include <cmath>
 
@@ -311,7 +311,9 @@ public:
             else labelX.push_back(x.x - sp + (float)i * sp);
         }
         float x0 = juce::jmin(labelX.front(), cx) - 16.0f, x1 = juce::jmax(labelX.back(), cx) + 16.0f;
-        setBounds(juce::Rectangle<float>(x0, cy - 30.0f, x1 - x0, 58.0f).getSmallestIntegerContainer());
+        x0 = juce::jmin(x0, cx - 34.0f);
+        x1 = juce::jmax(x1, cx + 34.0f);
+        setBounds(juce::Rectangle<float>(x0, cy - 34.0f, x1 - x0, 68.0f).getSmallestIntegerContainer());
         variant = hashOf(x.id, x.x, x.y);
     }
     int index() const
@@ -326,20 +328,11 @@ public:
     void paint(juce::Graphics &g) override
     {
         int n = opts.size(), i = index();
-        /* the traced chrome toggle of SOLARIUM-23A / HEXENKESSEL (Toggle3D.cpp), thrown toward its position's name */
-        juce::Point<float> c(cx - (float)getX(), cy - (float)getY());
-        const float u = 1.55f;   /* (panel units a toggle unit: as large as on SOLARIUM-23A) */
-        float d = density(g);
-        float sc = u * d;
-        int q = juce::jmax(1, (int)std::lround(sc * 256.0f));
-        int var = (int)(variant % 3u);
-        auto &img = panel.res.cache.get("tg" + juce::String(q) + "_" + juce::String(i) + "_" + juce::String(n) + "_" + juce::String(var),
-                                        [&] { return tg::renderToggle((float)q / 256.0f, i, n, var, mz_art::PANEL, true); });
-        juce::Graphics::ScopedSaveState st(g);
-        g.setOpacity(1.0f);
-        g.setImageResamplingQuality(juce::Graphics::highResamplingQuality);
-        g.drawImage(img, juce::Rectangle<float>(c.x - 20.0f * u, c.y - 22.0f * u, 40.0f * u, 54.0f * u));
+        sheet->load(BinaryData::togglechrome_png, BinaryData::togglechrome_pngSize);
+        sheet->draw(g, { cx - (float)getX(), cy - (float)getY() }, el().kind == PARA_BOX ? 0.92f : 1.15f, swtd::ToggleSheet::way(i, n, false), (int)(variant % 4u));
     }
+    bool hitTest(int, int y) override { return y >= 4 && y < getHeight() - 6; }    /* (its shadow is no switch) */
+    juce::SharedResourcePointer<swtd::ToggleSheet> sheet;
     void mouseDown(const juce::MouseEvent &e) override
     {
         if (hostMenu(e)) return;
