@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+
+## 1.6
 - Fix: PARA and POLY next to the voice MODE are no longer printed twice when lit. <!-- no-announce -->
 - The toggle switches are rebuilt as real 3D models: left, middle and right now read at a glance. <!-- no-announce -->
 
