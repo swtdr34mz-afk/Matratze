@@ -1,6 +1,8 @@
 # Changes
 
 ## Unreleased
+- Fix: PARA and POLY next to the voice MODE are no longer printed twice when lit. <!-- no-announce -->
+- The toggle switches are rebuilt as real 3D models: left, middle and right now read at a glance. <!-- no-announce -->
 
 ## 1.5
 - MIDI Learn keeps the channel: the same CC on two channels can drive two controls (CH1 CC45 and CH2 CC45); CCs learned before still answer on every channel <!-- no-announce -->

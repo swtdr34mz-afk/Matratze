@@ -18,8 +18,9 @@ endif()
 set(R ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 juce_add_binary_data(MZRenderData SOURCES
     ${R}/fonts/RobotoCond-Bold.ttf ${R}/fonts/RobotoCond-ExtraBold.ttf ${R}/fonts/Roboto-ExtraBold.ttf
-    ${R}/fonts/RobotoSemiCond-Light.ttf ${R}/fonts/RobotoSemiCond-SemiBold.ttf ${R}/assets/plate.jpg ${R}/assets/logo.png ${R}/assets/swtdr34mz.png)
-set(MZ_SRC ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp ${R}/src/Toggle3D.cpp
+    ${R}/fonts/RobotoSemiCond-Light.ttf ${R}/fonts/RobotoSemiCond-SemiBold.ttf ${R}/assets/plate.jpg ${R}/assets/logo.png ${R}/assets/swtdr34mz.png
+    ${R}/common/toggle/toggle-chrome.png)
+set(MZ_SRC ${R}/src/PluginProcessor.cpp ${R}/src/PluginEditor.cpp ${R}/src/Art.cpp
     ${R}/dsp/matratze.c ${R}/dsp/params.c ${R}/dsp/patch.c ${R}/dsp/presets.c)
 set(MZ_DEFS
     JucePlugin_Name="MATRATZE" JucePlugin_IsSynth=1 JucePlugin_WantsMidiInput=1 JucePlugin_ProducesMidiOutput=0
