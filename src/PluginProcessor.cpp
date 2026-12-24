@@ -68,6 +68,7 @@ bool MzProcessor::isBusesLayoutSupported(const BusesLayout &layouts) const
 void MzProcessor::prepareToPlay(double sampleRate, int samplesPerBlock)
 {
     const juce::ScopedLock sl(stateLock);
+    glide.prepare(sampleRate, params);
     scratch.assign((size_t)juce::jmax(samplesPerBlock, 4096), 0.0f);
     mz_set_rate(engine, (float)sampleRate);
     for (int i = 0; i < MZ_NPARAM; i++) sent[i] = -1e9f;
@@ -80,11 +81,12 @@ void MzProcessor::sendParams(bool all)
     for (int i = 0; i < MZ_NPARAM; i++) {
         float v = raw[(size_t)i]->load();
         if (all || v != sent[i]) {
-            mz_set_param(engine, i, v);
+            if (!glide.to(i, v, all)) mz_set_param(engine, i, v);
             if (i == P_MOD_WHEEL && v != sent[i]) modWheelShown = v;
             sent[i] = v;
         }
     }
+    glide.settle([&](int i, float v) { mz_set_param(engine, i, v); });
 }
 
 void MzProcessor::setValue(int i, float v)
@@ -170,15 +172,19 @@ void MzProcessor::processBlock(juce::AudioBuffer<float> &buffer, juce::MidiBuffe
         r = scratch.data();
     }
     int pos = 0;
+    auto render = [&](int from, int len) {
+        glide.render(len, [&](int i, float v) { mz_set_param(engine, i, v); },
+                     [&](int at, int k) { mz_render(engine, l + from + at, r + from + at, k); });
+    };
     for (const auto meta : midi) {
         int at = juce::jlimit(0, n, meta.samplePosition);
         if (at > pos) {
-            mz_render(engine, l + pos, r + pos, at - pos);
+            render(pos, at - pos);
             pos = at;
         }
         handleMidi(meta.getMessage());
     }
-    if (pos < n) mz_render(engine, l + pos, r + pos, n - pos);
+    if (pos < n) render(pos, n - pos);
     if (buffer.getNumChannels() == 1)
         for (int i = 0; i < n; i++) l[i] = 0.5f * (l[i] + r[i]);
     for (int c = 2; c < buffer.getNumChannels(); c++) buffer.clear(c, 0, n);
