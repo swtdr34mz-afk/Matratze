@@ -4,6 +4,7 @@
 #include "BinaryData.h"
 #include <cmath>
 #include <vector>
+#include "../common/SwtdPicture.h"
 
 using juce::Colour;
 using juce::Image;
@@ -25,7 +26,7 @@ inline juce::uint8 u8(float v) { return (juce::uint8)juce::jlimit(0, 255, (int)s
 template <typename F>
 Image pixels(int S, F f)
 {
-    Image img(Image::ARGB, juce::jmax(1, S), juce::jmax(1, S), true);
+    Image img = swtd::picture(Image::ARGB, juce::jmax(1, S), juce::jmax(1, S), true);
     juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
     const float c = (float)S * 0.5f;
     for (int y = 0; y < S; y++)
@@ -97,7 +98,7 @@ template <typename F>
 Image lit(int S, F f)
 {
     const int S2 = S * 2;
-    Image img(Image::ARGB, juce::jmax(1, S2), juce::jmax(1, S2), true);
+    Image img = swtd::picture(Image::ARGB, juce::jmax(1, S2), juce::jmax(1, S2), true);
     {
         juce::Image::BitmapData bd(img, juce::Image::BitmapData::writeOnly);
         const float c = (float)S2 * 0.5f;
