@@ -8,6 +8,7 @@
 #include "../common/SwtdToggle.h"
 #include "BinaryData.h"
 #include <cmath>
+#include "../common/SwtdPicture.h"
 
 using namespace mz_layout;
 using juce::Colour;
@@ -101,9 +102,9 @@ namespace mzp {
 
 UiResources::UiResources()
 {
-    plate = juce::ImageCache::getFromMemory(BinaryData::plate_jpg, BinaryData::plate_jpgSize);
-    logo = juce::ImageCache::getFromMemory(BinaryData::logo_png, BinaryData::logo_pngSize);
-    maker = juce::ImageCache::getFromMemory(BinaryData::swtdr34mz_png, BinaryData::swtdr34mz_pngSize);
+    plate = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::plate_jpg, BinaryData::plate_jpgSize));
+    logo = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::logo_png, BinaryData::logo_pngSize));
+    maker = swtd::soft(juce::ImageCache::getFromMemory(BinaryData::swtdr34mz_png, BinaryData::swtdr34mz_pngSize));
 }
 UiResources::~UiResources() { cache.images.clear(); }
 
