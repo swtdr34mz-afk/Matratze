@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0
  * Copyright (C) 2026 swtdr34mz (MATRATZE) */
 #include "matratze.h"
+#include "EnvReach.h"
 #include "swtd_vcm.h"
 #include <math.h>
 #include <stdlib.h>
@@ -919,7 +920,7 @@ static void voiceRun(mz_t *m, voice_t *v, const vctx *c, float noise, float *out
     float c1 = jin(m, v, J_CUTOFF1_IN, 0.0f);
     float c2 = jin(m, v, J_CUTOFF2_IN, c1);               /* (CUTOFF 1 IN is normalled to CUTOFF 2 IN) */
     float amt = clampf(c->envAmt + jin(m, v, J_ENVAMT_IN, 0.0f) / 5.0f, -1.0f, 1.0f);
-    float base = c->cutOct + c->kb * (v->pitch[0] - 60.0f) / 12.0f + amt * e1 * 8.0f + lfo * c->lfoCut + c->cc74Oct;
+    float base = c->cutOct + c->kb * (v->pitch[0] - 60.0f) / 12.0f + (amt * 8.0f + swtd_reach_more(&ENV_REACH, c->envAmt)) * e1 + lfo * c->lfoCut + c->cc74Oct;
     float f1 = exp2f(base + c->spacing * 3.0f + c->wide * v->pan * 0.6f + c1 + vk->cutoff);
     float f2 = exp2f(base + c2 + vk->cutoff2);
     float x1 = jin(m, v, J_VCF1_IN, o[J_MIX_OUT]) * 0.2f;
