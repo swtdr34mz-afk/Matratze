@@ -6,6 +6,11 @@
 #include "SwtdWelcome.h"
 #include <cmath>
 #include "SwtdFolder.h"
+#include "../common/SwtdReachXml.h"
+#include "../dsp/EnvReach.h"
+
+/* the ENV AMOUNT knobs: a project or a preset from before their longer reach is converted when it is read */
+static bool isEnvAmount(const juce::String &id) { return id == "envAmt"; }
 
 /* ------------------------------------------------------------------------------- parameters --- */
 static juce::String valueText(int i, float v)
@@ -292,7 +297,7 @@ void MzProcessor::loadPatch(int index)
     if (index < mz_npresets) {
         hostProgram = index;
         applyPresetText(mz_presets[index].text);
-    } else if (auto xml = juce::XmlDocument::parse(userPresets[(size_t)(index - mz_npresets)].file)) {
+    } else if (auto xml = swtd::reach::upgraded(juce::XmlDocument::parse(userPresets[(size_t)(index - mz_npresets)].file), ENV_REACH, isEnvAmount)) {
         applyStateXml(*xml, false);
     }
     updateHostDisplay(ChangeDetails().withProgramChanged(true));
@@ -410,6 +415,7 @@ std::unique_ptr<juce::XmlElement> MzProcessor::stateXml()
                 e->setAttribute("steps", seqText(mz_sequence(engine, b, s)));
             }
     }
+    swtd::reach::mark(*xml);
     return xml;
 }
 
@@ -468,7 +474,7 @@ void MzProcessor::getStateInformation(juce::MemoryBlock &dest)
 
 void MzProcessor::setStateInformation(const void *data, int size)
 {
-    std::unique_ptr<juce::XmlElement> xml(getXmlFromBinary(data, size));
+    std::unique_ptr<juce::XmlElement> xml(swtd::reach::upgraded(getXmlFromBinary(data, size), ENV_REACH, isEnvAmount));
     if (!xml || !xml->hasTagName(apvts.state.getType())) return;
     program = juce::jlimit(0, numPatches() - 1, xml->getIntAttribute("program", 0));
     hostProgram = juce::jlimit(0, mz_npresets - 1, xml->getIntAttribute("hostProgram", program < mz_npresets ? program : 0));
